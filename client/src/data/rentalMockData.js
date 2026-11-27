@@ -1,0 +1,181 @@
+import { FEATURED_PRODUCTS } from './marketplaceData.js'
+import {
+  REQUEST_STATUS,
+  LIFECYCLE_STATUS,
+  DEPOSIT_STATUS,
+  getTodayDateString,
+  addDaysToDateString,
+} from '../utils/rentalUtils.js'
+
+const RENTAL_METADATA_BY_ID = {
+  'prd-101': {
+    totalStock: 1,
+    dailyRate: 8500,
+    depositPerUnit: 15000,
+    depositTerms: 'Refundable upon speaker & cable inspection after return.',
+  },
+  'prd-102': {
+    totalStock: 2,
+    dailyRate: 15000,
+    depositPerUnit: 20000,
+    depositTerms: 'Covers cushion cleaning or chair frame damage.',
+  },
+  'prd-103': {
+    totalStock: 3,
+    dailyRate: 6500,
+    depositPerUnit: 10000,
+    depositTerms: 'Refunded in full once arch frame and base plates are returned.',
+  },
+  'prd-106': {
+    totalStock: 1,
+    dailyRate: 21000,
+    depositPerUnit: 35000,
+    depositTerms: 'Covers canopy fabric, poles, and sidewall hardware.',
+  },
+}
+
+export const RENTAL_CATALOG = FEATURED_PRODUCTS.filter((product) =>
+  product.transactionType.includes('Rental')
+).map((product) => {
+  const meta = RENTAL_METADATA_BY_ID[product.id] || {
+    totalStock: 1,
+    dailyRate: product.price,
+    depositPerUnit: Math.round(product.price * 1.5),
+    depositTerms: 'Standard refundable equipment security deposit.',
+  }
+  return {
+    ...product,
+    ...meta,
+  }
+})
+
+/**
+ * Generates fresh seed rental requests anchored around today's date so
+ * availability overlap demos always remain in the upcoming calendar window.
+ */
+export function buildSeedRentalRequests() {
+  const today = getTodayDateString()
+
+  return [
+    {
+      id: 'RNT-2026-101',
+      productId: 'prd-101',
+      productName: 'JBL EON715 Active PA Sound System (Pair + Stands)',
+      supplierName: 'Apex Pro Audio Suppliers',
+      customerName: 'Nimali Perera',
+      customerPhone: '+94 77 452 8810',
+      eventType: 'University Award Night',
+      startDate: addDaysToDateString(today, 3),
+      endDate: addDaysToDateString(today, 5),
+      quantity: 1,
+      days: 3,
+      dailyRate: 8500,
+      rentalSubtotal: 25500,
+      depositAmount: 15000,
+      refundedAmount: 0,
+      deductionAmount: 0,
+      requestStatus: REQUEST_STATUS.APPROVED,
+      lifecycleStatus: LIFECYCLE_STATUS.AWAITING_COLLECTION,
+      depositStatus: DEPOSIT_STATUS.HELD,
+      notes: 'Requires XLR microphone cables included.',
+      supplierNote: 'Confirmed. Ready for pickup from 9:00 AM.',
+      createdAt: addDaysToDateString(today, -2),
+    },
+    {
+      id: 'RNT-2026-102',
+      productId: 'prd-101',
+      productName: 'JBL EON715 Active PA Sound System (Pair + Stands)',
+      supplierName: 'Apex Pro Audio Suppliers',
+      customerName: 'Kasun Wijesinghe',
+      customerPhone: '+94 71 903 4421',
+      eventType: 'Outdoor Birthday Party',
+      startDate: addDaysToDateString(today, 4),
+      endDate: addDaysToDateString(today, 6),
+      quantity: 1,
+      days: 3,
+      dailyRate: 8500,
+      rentalSubtotal: 25500,
+      depositAmount: 15000,
+      refundedAmount: 0,
+      deductionAmount: 0,
+      requestStatus: REQUEST_STATUS.PENDING,
+      lifecycleStatus: LIFECYCLE_STATUS.AWAITING_COLLECTION,
+      depositStatus: DEPOSIT_STATUS.PENDING_HOLD,
+      notes: 'Overlaps RNT-2026-101 to demonstrate conflict protection.',
+      supplierNote: '',
+      createdAt: addDaysToDateString(today, -1),
+    },
+    {
+      id: 'RNT-2026-103',
+      productId: 'prd-103',
+      productName: 'Gold Geometric Floral Arch & Velvet Backdrop Frame Set',
+      supplierName: 'Aura Stage & Decor Studio',
+      customerName: 'Tharushi Silva',
+      customerPhone: '+94 76 318 7705',
+      eventType: 'Engagement Reception',
+      startDate: addDaysToDateString(today, 7),
+      endDate: addDaysToDateString(today, 8),
+      quantity: 1,
+      days: 2,
+      dailyRate: 6500,
+      rentalSubtotal: 13000,
+      depositAmount: 10000,
+      refundedAmount: 0,
+      deductionAmount: 0,
+      requestStatus: REQUEST_STATUS.PENDING,
+      lifecycleStatus: LIFECYCLE_STATUS.AWAITING_COLLECTION,
+      depositStatus: DEPOSIT_STATUS.PENDING_HOLD,
+      notes: 'Will collect with a van from Colombo 07 studio.',
+      supplierNote: '',
+      createdAt: today,
+    },
+    {
+      id: 'RNT-2026-104',
+      productId: 'prd-102',
+      productName: 'Nordic White Chiavari Banquet Chairs (Batch of 50)',
+      supplierName: 'Ceylon Event Furnishings',
+      customerName: 'Dilshan Fernando',
+      customerPhone: '+94 77 889 1204',
+      eventType: 'Corporate Dinner',
+      startDate: today,
+      endDate: addDaysToDateString(today, 1),
+      quantity: 1,
+      days: 2,
+      dailyRate: 15000,
+      rentalSubtotal: 30000,
+      depositAmount: 20000,
+      refundedAmount: 0,
+      deductionAmount: 0,
+      requestStatus: REQUEST_STATUS.APPROVED,
+      lifecycleStatus: LIFECYCLE_STATUS.COLLECTED,
+      depositStatus: DEPOSIT_STATUS.HELD,
+      notes: '50 ivory cushions packed separately.',
+      supplierNote: 'Dispatched & signed off at Nawala warehouse.',
+      createdAt: addDaysToDateString(today, -3),
+    },
+    {
+      id: 'RNT-2026-105',
+      productId: 'prd-106',
+      productName: 'Heavy-Duty 20x40ft Outdoor Marquee Canopy Tent',
+      supplierName: 'Skyline Canopy & Stage Co.',
+      customerName: 'Amaya Jayawardena',
+      customerPhone: '+94 75 612 9083',
+      eventType: 'Garden Homecoming',
+      startDate: addDaysToDateString(today, -6),
+      endDate: addDaysToDateString(today, -4),
+      quantity: 1,
+      days: 3,
+      dailyRate: 21000,
+      rentalSubtotal: 63000,
+      depositAmount: 35000,
+      refundedAmount: 35000,
+      deductionAmount: 0,
+      requestStatus: REQUEST_STATUS.APPROVED,
+      lifecycleStatus: LIFECYCLE_STATUS.COMPLETED,
+      depositStatus: DEPOSIT_STATUS.REFUNDED,
+      notes: 'Returned clean with all stakes and sidewalls.',
+      supplierNote: 'Inspection passed. Full LKR 35,000 deposit refunded.',
+      createdAt: addDaysToDateString(today, -10),
+    },
+  ]
+}

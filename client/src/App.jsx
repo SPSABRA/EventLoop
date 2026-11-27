@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom'
 import MainLayout from './layouts/MainLayout.jsx'
 import Home from './pages/Home.jsx'
 import PlannedRoutePage from './pages/PlannedRoutePage.jsx'
+import RentalsPage from './pages/RentalsPage.jsx'
 
 function App() {
   return (
@@ -27,7 +28,7 @@ function App() {
         {/* Module 2: Equipment Rentals & Event Bundle Builder */}
         <Route
           path="/rentals"
-          element={<PlannedRoutePage routeKey="rentals" />}
+          element={<RentalsPage />}
         />
         <Route
           path="/bundle-builder"
