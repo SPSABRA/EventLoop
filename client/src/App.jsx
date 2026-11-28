@@ -3,6 +3,13 @@ import MainLayout from './layouts/MainLayout.jsx'
 import Home from './pages/Home.jsx'
 import PlannedRoutePage from './pages/PlannedRoutePage.jsx'
 import RentalsPage from './pages/RentalsPage.jsx'
+import CartPage from './pages/CartPage.jsx'
+import CheckoutPage from './pages/CheckoutPage.jsx'
+import OrderConfirmationPage from './pages/OrderConfirmationPage.jsx'
+import AccountPage from './pages/AccountPage.jsx'
+import OrdersPage from './pages/OrdersPage.jsx'
+import SupplierDashboardPage from './pages/SupplierDashboardPage.jsx'
+import AdminDashboardPage from './pages/AdminDashboardPage.jsx'
 
 function App() {
   return (
@@ -35,11 +42,24 @@ function App() {
           element={<PlannedRoutePage routeKey="bundle-builder" />}
         />
 
-        {/* Module 3: Supplier Management Portal */}
+        {/* Module 3 (M03 — Frontend Developer): Cart, Checkout & Orders */}
+        <Route path="/cart" element={<CartPage />} />
+        <Route path="/checkout" element={<CheckoutPage />} />
+        <Route
+          path="/order-confirmation"
+          element={<OrderConfirmationPage />}
+        />
+        <Route path="/account" element={<AccountPage />} />
+        <Route path="/orders" element={<OrdersPage />} />
+
+        {/* Module 3: Supplier Management Portal (dashboard) */}
         <Route
           path="/suppliers"
-          element={<PlannedRoutePage routeKey="suppliers" />}
+          element={<SupplierDashboardPage />}
         />
+
+        {/* Module 3: Administrator Dashboard */}
+        <Route path="/admin" element={<AdminDashboardPage />} />
 
         {/* Module 4: Authentication & Account Onboarding */}
         <Route

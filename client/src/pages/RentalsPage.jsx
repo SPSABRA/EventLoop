@@ -11,24 +11,17 @@ import SectionHeading from '../components/ui/SectionHeading.jsx'
 import Button from '../components/ui/Button.jsx'
 import RentalBookingSection from '../components/rentals/RentalBookingSection.jsx'
 import RentalStatusTracker from '../components/rentals/RentalStatusTracker.jsx'
-import SupplierRentalManager from '../components/rentals/SupplierRentalManager.jsx'
 import {
   getRentalProducts,
   getRentalRequests,
   submitRentalRequest,
-  approveRentalRequest,
-  rejectRentalRequest,
   cancelRentalRequest,
-  updateRentalCollectionLifecycle,
-  processDepositRefund,
   resetDemoRentals,
 } from '../services/rentalService.js'
-import { REQUEST_STATUS } from '../utils/rentalUtils.js'
 
 const TABS = [
   { id: 'book', label: 'Book Equipment', icon: CalendarCheck },
   { id: 'status', label: 'Rental Status & Returns', icon: ClipboardList },
-  { id: 'supplier', label: 'Supplier Approval Desk', icon: Store },
 ]
 
 function RentalsPage() {
@@ -44,10 +37,6 @@ function RentalsPage() {
   const [activeTab, setActiveTab] = useState('book')
   const [bookings, setBookings] = useState(() => getRentalRequests())
 
-  const pendingCount = bookings.filter(
-    (b) => b.requestStatus === REQUEST_STATUS.PENDING
-  ).length
-
   const handleSelectProduct = (productId) => {
     setSearchParams({ item: productId }, { replace: true })
   }
@@ -62,38 +51,6 @@ function RentalsPage() {
 
   const handleCancelRequest = (requestId) => {
     const res = cancelRentalRequest(requestId)
-    if (res.ok) {
-      setBookings(res.requests)
-    }
-    return res
-  }
-
-  const handleApprove = (requestId, note) => {
-    const res = approveRentalRequest(requestId, note)
-    if (res.ok) {
-      setBookings(res.requests)
-    }
-    return res
-  }
-
-  const handleReject = (requestId, note) => {
-    const res = rejectRentalRequest(requestId, note)
-    if (res.ok) {
-      setBookings(res.requests)
-    }
-    return res
-  }
-
-  const handleUpdateLifecycle = (requestId, nextLifecycle) => {
-    const res = updateRentalCollectionLifecycle(requestId, nextLifecycle)
-    if (res.ok) {
-      setBookings(res.requests)
-    }
-    return res
-  }
-
-  const handleProcessRefund = (requestId, refundPayload) => {
-    const res = processDepositRefund(requestId, refundPayload)
     if (res.ok) {
       setBookings(res.requests)
     }
@@ -144,17 +101,6 @@ function RentalsPage() {
               >
                 <Icon className="w-4 h-4" />
                 <span>{tab.label}</span>
-                {tab.id === 'supplier' && pendingCount > 0 && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                      isActive
-                        ? 'bg-white text-indigo-700'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {pendingCount}
-                  </span>
-                )}
               </button>
             )
           })}
@@ -176,19 +122,7 @@ function RentalsPage() {
             bookings={bookings}
             onCancelRequest={handleCancelRequest}
           />
-        )}
-
-        {activeTab === 'supplier' && (
-          <SupplierRentalManager
-            products={products}
-            bookings={bookings}
-            onApprove={handleApprove}
-            onReject={handleReject}
-            onUpdateLifecycle={handleUpdateLifecycle}
-            onProcessRefund={handleProcessRefund}
-          />
-        )}
-      </PageContainer>
+        )}      </PageContainer>
     </section>
   )
 }
