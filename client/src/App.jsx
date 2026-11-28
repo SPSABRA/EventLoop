@@ -3,6 +3,7 @@ import MainLayout from './layouts/MainLayout.jsx'
 import Home from './pages/Home.jsx'
 import PlannedRoutePage from './pages/PlannedRoutePage.jsx'
 import RentalsPage from './pages/RentalsPage.jsx'
+import BundleBuilderPage from './pages/BundleBuilderPage.jsx'
 
 function App() {
   return (
@@ -32,7 +33,7 @@ function App() {
         />
         <Route
           path="/bundle-builder"
-          element={<PlannedRoutePage routeKey="bundle-builder" />}
+          element={<BundleBuilderPage />}
         />
 
         {/* Module 3: Supplier Management Portal */}
