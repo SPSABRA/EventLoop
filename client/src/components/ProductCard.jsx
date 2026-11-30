@@ -72,7 +72,7 @@ function ProductCard({ product }) {
           {/* Product Name */}
           <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug line-clamp-2 group-hover:text-indigo-600 transition-colors">
             <Link
-              to={`/marketplace?item=${product.id}`}
+              to={`/products/${product.id}`}
               className="focus:outline-none focus-visible:underline"
             >
               {product.name}
@@ -112,17 +112,13 @@ function ProductCard({ product }) {
             </div>
 
             <Button
-              to={
-                isRental
-                  ? `/rentals?item=${product.id}`
-                  : `/marketplace?item=${product.id}`
-              }
+              to={`/products/${product.id}`}
               variant="subtle"
               size="sm"
               className="hover:bg-indigo-600 hover:text-white"
             >
               <Tag className="w-3.5 h-3.5" />
-              <span>{isRental ? 'Check Dates' : 'View Listing'}</span>
+              <span>View Details</span>
               <ArrowUpRight className="w-3.5 h-3.5" />
             </Button>
           </div>

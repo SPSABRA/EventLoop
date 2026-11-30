@@ -2,6 +2,8 @@ import { Routes, Route } from 'react-router-dom'
 import MainLayout from './layouts/MainLayout.jsx'
 import Home from './pages/Home.jsx'
 import PlannedRoutePage from './pages/PlannedRoutePage.jsx'
+import ProductCataloguePage from './pages/ProductCataloguePage.jsx'
+import ProductDetailsPage from './pages/ProductDetailsPage.jsx'
 import RentalsPage from './pages/RentalsPage.jsx'
 import BundleBuilderPage from './pages/BundleBuilderPage.jsx'
 import CartPage from './pages/CartPage.jsx'
@@ -24,14 +26,9 @@ function App() {
         />
 
         {/* Module 1: Marketplace Catalogue & Categories */}
-        <Route
-          path="/marketplace"
-          element={<PlannedRoutePage routeKey="marketplace" />}
-        />
-        <Route
-          path="/categories"
-          element={<PlannedRoutePage routeKey="categories" />}
-        />
+        <Route path="/marketplace" element={<ProductCataloguePage />} />
+        <Route path="/categories" element={<ProductCataloguePage />} />
+        <Route path="/products/:productId" element={<ProductDetailsPage />} />
 
         {/* Module 2: Equipment Rentals & Event Bundle Builder */}
         <Route
