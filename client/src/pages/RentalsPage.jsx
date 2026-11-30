@@ -3,7 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import {
   CalendarCheck,
   ClipboardList,
-  Store,
   RotateCcw,
 } from 'lucide-react'
 import PageContainer from '../components/ui/PageContainer.jsx'
