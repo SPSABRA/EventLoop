@@ -1,7 +1,10 @@
+
 import { Routes, Route } from 'react-router-dom'
 import MainLayout from './layouts/MainLayout.jsx'
 import Home from './pages/Home.jsx'
 import PlannedRoutePage from './pages/PlannedRoutePage.jsx'
+import ProductCataloguePage from './pages/ProductCataloguePage.jsx'
+import ProductDetailsPage from './pages/ProductDetailsPage.jsx'
 import RentalsPage from './pages/RentalsPage.jsx'
 import BundleBuilderPage from './pages/BundleBuilderPage.jsx'
 import CartPage from './pages/CartPage.jsx'
@@ -16,34 +19,24 @@ function App() {
   return (
     <Routes>
       <Route element={<MainLayout />}>
-        {/* Shared Foundation & Homepage */}
+        {/* Homepage */}
         <Route path="/" element={<Home />} />
+
         <Route
           path="/how-it-works"
           element={<PlannedRoutePage routeKey="how-it-works" />}
         />
 
-        {/* Module 1: Marketplace Catalogue & Categories */}
-        <Route
-          path="/marketplace"
-          element={<PlannedRoutePage routeKey="marketplace" />}
-        />
-        <Route
-          path="/categories"
-          element={<PlannedRoutePage routeKey="categories" />}
-        />
+        {/* M04 - Product Catalogue */}
+        <Route path="/marketplace" element={<ProductCataloguePage />} />
+        <Route path="/categories" element={<ProductCataloguePage />} />
+        <Route path="/products/:productId" element={<ProductDetailsPage />} />
 
-        {/* Module 2: Equipment Rentals & Event Bundle Builder */}
-        <Route
-          path="/rentals"
-          element={<RentalsPage />}
-        />
-        <Route
-          path="/bundle-builder"
-          element={<BundleBuilderPage />}
-        />
+        {/* Rentals and Bundle Builder */}
+        <Route path="/rentals" element={<RentalsPage />} />
+        <Route path="/bundle-builder" element={<BundleBuilderPage />} />
 
-        {/* Module 3 (M03 — Frontend Developer): Cart, Checkout & Orders */}
+        {/* Cart, Checkout and Orders */}
         <Route path="/cart" element={<CartPage />} />
         <Route path="/checkout" element={<CheckoutPage />} />
         <Route
@@ -53,16 +46,13 @@ function App() {
         <Route path="/account" element={<AccountPage />} />
         <Route path="/orders" element={<OrdersPage />} />
 
-        {/* Module 3: Supplier Management Portal (dashboard) */}
-        <Route
-          path="/suppliers"
-          element={<SupplierDashboardPage />}
-        />
+        {/* Supplier Dashboard */}
+        <Route path="/suppliers" element={<SupplierDashboardPage />} />
 
-        {/* Module 3: Administrator Dashboard */}
+        {/* Admin Dashboard */}
         <Route path="/admin" element={<AdminDashboardPage />} />
 
-        {/* Module 4: Authentication & Account Onboarding */}
+        {/* Authentication */}
         <Route
           path="/login"
           element={<PlannedRoutePage routeKey="login" />}
@@ -72,7 +62,7 @@ function App() {
           element={<PlannedRoutePage routeKey="register" />}
         />
 
-        {/* Router Fallback (404 Not Found) */}
+        {/* 404 */}
         <Route
           path="*"
           element={<PlannedRoutePage routeKey="not-found" />}
