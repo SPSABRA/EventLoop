@@ -107,10 +107,10 @@ function Footer() {
               </li>
               <li>
                 <Link
-                  to="/rentals?view=approvals"
+                  to="/suppliers"
                   className="text-slate-400 hover:text-white transition-colors"
                 >
-                  Rental Availability & Approvals
+                  Rental Approvals & Returns
                 </Link>
               </li>
               <li>
@@ -145,7 +145,7 @@ function Footer() {
                 >
                   Customer Registration
                 </Link>
-              </li>
+              </li>                
               <li>
                 <Link
                   to="/suppliers?view=portal"
@@ -153,7 +153,7 @@ function Footer() {
                 >
                   Supplier Portal
                 </Link>
-              </li>
+              </li>          
             </ul>
           </div>
         </div>

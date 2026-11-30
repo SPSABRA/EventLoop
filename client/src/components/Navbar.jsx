@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import {
   Package,
@@ -6,6 +6,7 @@ import {
   X,
   ArrowUpRight,
   ShoppingBag,
+  ShoppingCart,
   Grid,
   Clock,
   Info,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react'
 import PageContainer from './ui/PageContainer.jsx'
 import Button from './ui/Button.jsx'
+import { getCartCount, CART_CHANGED_EVENT } from '../services/cartService.js'
 
 const NAV_ITEMS = [
   { label: 'Home', to: '/', icon: HomeIcon, end: true },
@@ -26,6 +28,14 @@ const NAV_ITEMS = [
 
 function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [cartCount, setCartCount] = useState(() => getCartCount())
+
+  // Keep the cart badge in sync with the shared cart service (M03).
+  useEffect(() => {
+    const handler = () => setCartCount(getCartCount())
+    window.addEventListener(CART_CHANGED_EVENT, handler)
+    return () => window.removeEventListener(CART_CHANGED_EVENT, handler)
+  }, [])
 
   const closeMobileMenu = () => {
     setMobileMenuOpen(false)
@@ -77,8 +87,27 @@ function Navbar() {
             ))}
           </nav>
 
-          {/* Desktop Auth & Supplier Placeholders */}
+          {/* Desktop Cart & Auth */}
           <div className="hidden lg:flex items-center gap-2.5">
+            <NavLink
+              to="/cart"
+              aria-label={`Shopping cart with ${cartCount} item(s)`}
+              className={({ isActive }) =>
+                `relative p-2.5 rounded-xl transition-colors ${
+                  isActive
+                    ? 'text-indigo-600 bg-indigo-50'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+                }`
+              }
+            >
+              <ShoppingCart className="w-5 h-5" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-5 h-5 px-1 rounded-full bg-violet-600 text-white text-[10px] font-bold flex items-center justify-center shadow-sm">
+                  {cartCount > 99 ? '99+' : cartCount}
+                </span>
+              )}
+            </NavLink>
+
             <NavLink
               to="/login"
               className={({ isActive }) =>
@@ -151,6 +180,23 @@ function Navbar() {
           </nav>
 
           <div className="pt-3 border-t border-slate-100 grid grid-cols-2 gap-3">
+            <Button
+              to="/cart"
+              variant="secondary"
+              size="md"
+              onClick={closeMobileMenu}
+            >
+              <ShoppingCart className="w-4 h-4" />
+              <span>Cart{cartCount > 0 ? ` (${cartCount})` : ''}</span>
+            </Button>
+            <Button
+              to="/account"
+              variant="secondary"
+              size="md"
+              onClick={closeMobileMenu}
+            >
+              My Account
+            </Button>
             <Button
               to="/login"
               variant="secondary"
