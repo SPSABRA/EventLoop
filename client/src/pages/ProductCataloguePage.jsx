@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { Search, SlidersHorizontal, PackageSearch, Star, ArrowUpDown } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { Search, SlidersHorizontal, PackageSearch, ArrowUpDown } from 'lucide-react'
 import PageContainer from '../components/ui/PageContainer.jsx'
 import SectionHeading from '../components/ui/SectionHeading.jsx'
 import Button from '../components/ui/Button.jsx'
@@ -118,7 +118,7 @@ function ProductCataloguePage() {
               <p className="text-sm text-slate-600"><strong className="text-slate-900">{products.length}</strong> listings found</p>
               <label className="flex items-center gap-2 text-xs text-slate-600"><ArrowUpDown size={15} /> Sort by
                 <select value={filters.sort} onChange={(e) => update('sort', e.target.value)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800">
-                  <option value="newest">Newest</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="name">Name</option>
+                  <option value="newest">Newest</option><option value="price-asc">Price: low to high</option><option value="price-desc">Price: high to low</option><option value="rating">Highest rated</option><option value="name">Name</option>
                 </select>
               </label>
             </div>
