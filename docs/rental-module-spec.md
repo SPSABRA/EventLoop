@@ -60,12 +60,119 @@ Currently, persistence runs locally via `client/src/services/rentalService.js` (
 
 ---
 
-## Suggested Backend Endpoints (For M07 Alignment)
-- `GET /api/rentals/availability?productId=...&startDate=...&endDate=...&quantity=...`
-- `GET /api/rentals` (filtered by logged-in Customer, Supplier, or Admin)
-- `POST /api/rentals` (create `Pending` rental request)
-- `PATCH /api/rentals/:id/approve` (re-checks overlap before setting `Approved` + `Held`)
-- `PATCH /api/rentals/:id/reject`
-- `PATCH /api/rentals/:id/cancel`
-- `PATCH /api/rentals/:id/lifecycle` (`Collected` / `Returned`)
-- `PATCH /api/rentals/:id/refund` (`deductionAmount`, `supplierNote` -> `Completed`)
+## Suggested Backend Endpoints, Request & Response Formats (For M07 Alignment)
+
+> **Note:** If the backend uses a standard response wrapper (e.g., `{ "success": true, "data": ... }` or `{ "message": "..." }`), let M05 know so `rentalService.js` can match it. Error responses should return `{ "error": "..." }` (e.g., `400` for validation errors, `409` for overlapping confirmed bookings).
+
+### 1. Check Rental Availability (Customer)
+- **Endpoint:** `GET /api/rentals/availability?productId=prd-101&startDate=2026-12-10&endDate=2026-12-12&quantity=1`
+- **Request:** Query params (`productId`, `startDate`, `endDate`, `quantity`)
+- **Response (`200 OK`):**
+```json
+{
+  "available": true,
+  "remainingStock": 1,
+  "totalStock": 1,
+  "conflictingBookings": [],
+  "reason": "Available for your selected rental period."
+}
+```
+
+### 2. Get Rental Requests (Customer / Supplier / Admin)
+- **Endpoint:** `GET /api/rentals` *(optional query filters: `?status=Pending&productId=prd-101`)*
+- **Request:** Authenticated user determines scope (Customer sees own requests; Supplier sees requests for their products)
+- **Response (`200 OK`):** Array of rental booking objects:
+```json
+[
+  {
+    "id": "RNT-2026-101",
+    "productId": "prd-101",
+    "productName": "JBL EON715 Active PA Sound System (Pair + Stands)",
+    "supplierName": "Apex Pro Audio Suppliers",
+    "customerName": "Nimali Perera",
+    "customerPhone": "+94 77 452 8810",
+    "eventType": "University Award Night",
+    "startDate": "2026-12-10",
+    "endDate": "2026-12-12",
+    "quantity": 1,
+    "days": 3,
+    "dailyRate": 8500,
+    "rentalSubtotal": 25500,
+    "depositAmount": 15000,
+    "deductionAmount": 0,
+    "refundedAmount": 0,
+    "requestStatus": "Approved",
+    "lifecycleStatus": "Awaiting Collection",
+    "depositStatus": "Held",
+    "notes": "Requires XLR microphone cables included.",
+    "supplierNote": "Confirmed. Ready for pickup from 9:00 AM.",
+    "createdAt": "2026-11-30"
+  }
+]
+```
+
+### 3. Submit Rental Request (Customer)
+- **Endpoint:** `POST /api/rentals`
+- **Request Body:**
+```json
+{
+  "productId": "prd-101",
+  "startDate": "2026-12-10",
+  "endDate": "2026-12-12",
+  "quantity": 1,
+  "customerName": "Nimali Perera",
+  "customerPhone": "+94 77 452 8810",
+  "eventType": "University Award Night",
+  "notes": "Requires XLR microphone cables included."
+}
+```
+- **Response (`201 Created`):** Created rental object with backend-calculated `days`, `dailyRate`, `rentalSubtotal`, `depositAmount`, and initial statuses (`requestStatus: "Pending"`, `lifecycleStatus: "Awaiting Collection"`, `depositStatus: "Pending Hold"`).
+- **Conflict (`409 Conflict`):** `{ "error": "Fully booked during the selected dates (overlapping confirmed rental exists)." }`
+
+### 4. Cancel Pending Rental Request (Customer)
+- **Endpoint:** `PATCH /api/rentals/:id/cancel`
+- **Request Body:** `{}` *(none required)*
+- **Response (`200 OK`):** Updated rental object with `requestStatus: "Cancelled"` and `depositStatus: "Released (Not Collected)"`.
+
+### 5. Approve Rental Request (Supplier)
+- **Endpoint:** `PATCH /api/rentals/:id/approve`
+- **Request Body:**
+```json
+{
+  "supplierNote": "Approved. Ready for pickup from 9:00 AM."
+}
+```
+- **Response (`200 OK`):** Updated rental object with `requestStatus: "Approved"` and `depositStatus: "Held"`.
+- **Conflict (`409 Conflict`):** Re-checks overlap against `Approved` bookings; returns `{ "error": "Cannot approve: ..." }` if dates conflict.
+
+### 6. Reject Rental Request (Supplier)
+- **Endpoint:** `PATCH /api/rentals/:id/reject`
+- **Request Body:**
+```json
+{
+  "supplierNote": "Declined by supplier due to availability."
+}
+```
+- **Response (`200 OK`):** Updated rental object with `requestStatus: "Rejected"` and `depositStatus: "Released (Not Collected)"`.
+
+### 7. Update Collection / Return Status (Supplier)
+- **Endpoint:** `PATCH /api/rentals/:id/lifecycle`
+- **Request Body:**
+```json
+{
+  "lifecycleStatus": "Collected"
+}
+```
+*(Valid transitions: `"Awaiting Collection"` -> `"Collected"` -> `"Returned"`)*
+- **Response (`200 OK`):** Updated rental object with the new `lifecycleStatus`.
+
+### 8. Process Deposit Refund (Supplier)
+- **Endpoint:** `PATCH /api/rentals/:id/refund` *(allowed only when `lifecycleStatus === "Returned"`)*
+- **Request Body:**
+```json
+{
+  "deductionAmount": 0,
+  "supplierNote": "Returned in good condition. Full deposit refunded."
+}
+```
+- **Response (`200 OK`):** Updated rental object with calculated `refundedAmount`, `depositStatus` (`"Refunded"`, `"Partially Refunded"`, or `"Forfeited"`), and `lifecycleStatus: "Completed"`.
