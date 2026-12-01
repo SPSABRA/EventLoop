@@ -31,7 +31,6 @@ function ProductCataloguePage() {
 
   useEffect(() => {
     let active = true
-    setLoading(true)
     getCatalogue(filters).then((result) => {
       if (!active) return
       setProducts(result.products)

@@ -46,6 +46,7 @@ export function normalizeProduct(product = {}) {
     categorySlug: category?.slug || product.categorySlug || '',
     supplierName,
     supplierLocation: supplier?.location || supplier?.address || product.supplierLocation || '',
+    supplierPhone: supplier?.phone || product.supplierPhone || '',
     transactionType,
     modes,
     condition: product.condition || 'Condition not specified',
