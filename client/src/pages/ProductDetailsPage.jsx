@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, MapPin, Store, Star, ShoppingBag, Clock, MessageSquare, PackageCheck, ShieldCheck } from 'lucide-react'
 import PageContainer from '../components/ui/PageContainer.jsx'
 import Button from '../components/ui/Button.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import { getProductDetails, getProductReviews, submitProductReview } from '../services/catalogueService.js'
+import { addToCart } from '../services/cartService.js'
 
 function formatLkr(value) {
   if (value == null || value === '') return 'Not provided'
@@ -13,6 +14,7 @@ function formatLkr(value) {
 
 function ProductDetailsPage() {
   const { productId } = useParams()
+  const navigate = useNavigate()
   const [product, setProduct] = useState(null)
   const [reviews, setReviews] = useState([])
   const [loading, setLoading] = useState(true)
@@ -20,11 +22,10 @@ function ProductDetailsPage() {
   const [reviewForm, setReviewForm] = useState({ rating: '5', title: '', comment: '' })
   const [reviewMessage, setReviewMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [cartMessage, setCartMessage] = useState('')
 
   useEffect(() => {
     let active = true
-    setLoading(true)
-    setLoadError('')
     Promise.all([getProductDetails(productId), getProductReviews(productId)])
       .then(([item, rows]) => {
         if (!active) return
@@ -36,6 +37,16 @@ function ProductDetailsPage() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [productId])
+
+  function handleAddToCart() {
+    setCartMessage('')
+    const result = addToCart({ productId: product.id, mode: 'purchase', quantity: 1 })
+    if (!result.ok) {
+      setCartMessage(result.error || 'Unable to add this product to your cart.')
+      return
+    }
+    navigate('/cart')
+  }
 
   async function handleReview(event) {
     event.preventDefault()
@@ -94,12 +105,13 @@ function ProductDetailsPage() {
               <p className="text-sm text-slate-700">{product.supplierName}</p>
               <p className="flex items-center gap-2 text-xs text-slate-500"><MapPin size={14} /> {product.location || product.supplierLocation || 'Supplier location not provided'}</p>
               <p className="flex items-center gap-2 text-xs text-slate-500"><PackageCheck size={14} /> {product.availabilityStatus || available}</p>
-              {supplier?.phone && <p className="text-xs text-slate-600">Contact: {supplier.phone}</p>}
+              {product.supplierPhone && <p className="text-xs text-slate-600">Contact: {product.supplierPhone}</p>}
             </div>
             <div className="mt-5 flex flex-wrap gap-3">
               {canRent && <Button to={`/rentals?item=${product.id}`}><Clock size={16} /> Check rental dates</Button>}
-              {canPurchase && <Button to="/cart" variant={canRent ? 'secondary' : 'primary'}><ShoppingBag size={16} /> Continue to cart</Button>}
+              {canPurchase && <Button onClick={handleAddToCart} variant={canRent ? 'secondary' : 'primary'}><ShoppingBag size={16} /> Add to cart</Button>}
             </div>
+            {cartMessage && <p role="alert" className="mt-2 text-sm text-rose-600">{cartMessage}</p>}
             <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><ShieldCheck size={14} /> Confirm final price and availability with the supplier before ordering.</p>
           </div>
         </div>
