@@ -18,11 +18,15 @@ import {
 
 /**
  * A single cart line. Purchase lines offer a quantity stepper bounded by
- * stock; rental lines additionally allow editing the rental dates
- * (availability is re-validated by the cart service).
+ * known stock; when stock is unknown, the backend confirms availability later.
+ * Rental lines additionally allow editing rental dates.
  */
 function CartItemRow({ item, onQuantityChange, onDatesChange, onRemove, error }) {
   const isRental = item.mode === ORDER_ITEM_MODES.RENTAL
+  const hasKnownStock =
+    item.stock !== null &&
+    item.stock !== undefined &&
+    Number.isFinite(Number(item.stock))
   const [editingDates, setEditingDates] = useState(false)
   const [startDate, setStartDate] = useState(item.startDate)
   const [endDate, setEndDate] = useState(item.endDate)
@@ -45,12 +49,18 @@ function CartItemRow({ item, onQuantityChange, onDatesChange, onRemove, error })
       <div className="flex items-start gap-4">
         {/* Thumbnail */}
         <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/70 shrink-0">
-          <img
-            src={item.image}
-            alt={item.productName}
-            loading="lazy"
-            className="w-full h-full object-cover object-center"
-          />
+          {item.image ? (
+            <img
+              src={item.image}
+              alt={item.productName}
+              loading="lazy"
+              className="w-full h-full object-cover object-center"
+            />
+          ) : (
+            <div className="w-full h-full flex items-center justify-center text-[10px] text-slate-400">
+              Image unavailable
+            </div>
+          )}
         </div>
 
         {/* Details */}
@@ -180,13 +190,15 @@ function CartItemRow({ item, onQuantityChange, onDatesChange, onRemove, error })
             type="button"
             aria-label={`Increase quantity of ${item.productName}`}
             onClick={() => handleQty(1)}
-            disabled={item.quantity >= item.stock}
+            disabled={hasKnownStock && item.quantity >= Number(item.stock)}
             className="w-8 h-8 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center cursor-pointer transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
           <span className="ml-2 text-[11px] text-slate-400">
-            {item.stock} available
+            {hasKnownStock
+              ? `${item.stock} available`
+              : 'Availability confirmed at checkout'}
           </span>
         </div>
 
