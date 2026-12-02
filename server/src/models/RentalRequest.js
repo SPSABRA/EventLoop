@@ -67,6 +67,9 @@ rentalRequestSchema.pre('validate', function rules(next) {
   if (this.refundedAmount > this.depositAmount) {
     this.invalidate('refundedAmount', 'Refund cannot be more than the deposit')
   }
+  if (this.deductionAmount + this.refundedAmount > this.depositAmount) {
+    this.invalidate('refundedAmount', 'Deduction and refund cannot exceed the deposit combined')
+  }
   // Refund only after the equipment is returned (spec: lifecycle Returned -> Completed)
   if (this.refundedAmount > 0 || this.deductionAmount > 0) {
     if (![LIFECYCLE_STATUS.RETURNED, LIFECYCLE_STATUS.COMPLETED].includes(this.lifecycleStatus)) {
@@ -100,8 +103,8 @@ rentalRequestSchema.statics.checkAvailability = async function checkAvailability
 }) {
   const Product = mongoose.model('Product')
   const product = await Product.findById(productId).select('rental modes active')
-  if (!product || !product.rental) {
-    return { available: false, reason: 'Product is not available for rental', peakReserved: 0, remaining: 0, totalStock: 0 }
+  if (!product || !product.active || !product.modes?.includes('rental') || !product.rental) {
+    return { available: false, reason: 'Product is not active or is not available for rental', peakReserved: 0, remaining: 0, totalStock: 0 }
   }
   const filter = {
     product: productId,

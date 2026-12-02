@@ -58,7 +58,6 @@ userSchema.set('toJSON', {
   versionKey: false,
   transform(_doc, ret) {
     delete ret.password
-    delete ret.id
     return ret
   },
 })

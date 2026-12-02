@@ -50,3 +50,29 @@ test('stock 3: uses PEAK concurrent quantity, not the sum', () => {
 test('addDays crosses month boundaries', () => {
   assert.equal(addDays('2026-12-30', 3), '2027-01-02')
 })
+
+test('availability rejects invalid dates and reversed date ranges', () => {
+  for (const [startDate, endDate] of [
+    ['2026-02-31', '2026-03-01'],
+    ['2026-12-05', '2026-12-04'],
+    ['bad-date', '2026-12-04'],
+  ]) {
+    const result = evaluateAvailability({ totalStock: 2, approvedRequests: [], startDate, endDate, quantity: 1 })
+    assert.equal(result.available, false)
+    assert.ok(result.reason)
+  }
+})
+
+test('availability rejects zero, negative, and fractional quantities', () => {
+  for (const quantity of [0, -1, 1.5]) {
+    const result = evaluateAvailability({ totalStock: 2, approvedRequests: [], startDate: '2026-12-01', endDate: '2026-12-02', quantity })
+    assert.equal(result.available, false)
+  }
+})
+
+test('availability rejects invalid stock values', () => {
+  for (const totalStock of [-1, 1.5, NaN]) {
+    const result = evaluateAvailability({ totalStock, approvedRequests: [], startDate: '2026-12-01', endDate: '2026-12-02', quantity: 1 })
+    assert.equal(result.available, false)
+  }
+})
