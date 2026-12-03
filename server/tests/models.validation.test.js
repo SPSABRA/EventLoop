@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import mongoose from 'mongoose'
-import { User, Product, RentalRequest, Order, Review, Cart, SavedBundle } from '../src/models/index.js'
+import { User, Product, RentalRequest, Order, Review, Cart, SavedBundle, Category, SupplierProfile } from '../src/models/index.js'
 
 const id = () => new mongoose.Types.ObjectId()
 // NOTE: use async validate(), not validateSync() - validateSync() skips pre('validate') hooks.
@@ -56,6 +56,7 @@ test('RentalRequest: status enums + deposit rules', async () => {
   // refund before return is not allowed
   assert.ok((await errFields(new RentalRequest({ ...rentalBase(), refundedAmount: 1000 }))).includes('lifecycleStatus'))
   assert.equal(await isValid(new RentalRequest({ ...rentalBase(), refundedAmount: 5000, lifecycleStatus: 'Completed' })), true)
+  assert.ok((await errFields(new RentalRequest({ ...rentalBase(), deductionAmount: 3000, refundedAmount: 3000, lifecycleStatus: 'Completed' }))).includes('refundedAmount'))
 })
 
 test('Order: totals recomputed, delivery fee rule, cancel reason', async () => {
@@ -83,6 +84,12 @@ test('Order: totals recomputed, delivery fee rule, cancel reason', async () => {
   assert.equal(rental.itemsSubtotal, 13000)
   assert.equal(rental.depositTotal, 10000)
   assert.equal(rental.orderTotal, 23000) // items + deposit, pickup = no delivery fee
+  const noRate = new Order({
+    orderNumber: 'ORD-2026-2002', customer: id(), customerName: 'A', customerEmail: 'a@b.com', customerPhone: '0771234567',
+    fulfillmentType: 'Pickup', paymentMethod: 'Cash on Delivery', paymentStatus: 'Pay on Pickup',
+    items: [{ product: id(), supplier: id(), productName: 'Arch', mode: 'rental', quantity: 1, depositPerUnit: 1000, startDate: '2026-12-10', endDate: '2026-12-11' }],
+  })
+  assert.ok((await errFields(noRate)).includes('items'))
 
   assert.ok((await errFields(new Order({ ...o.toObject(), _id: id(), orderStatus: 'Cancelled' }))).includes('cancelReason'))
   assert.ok((await errFields(new Order({ ...o.toObject(), _id: id(), deliveryAddress: undefined }))).includes('deliveryAddress'))
@@ -115,4 +122,20 @@ test('SavedBundle: totals calculated from items', async () => {
   assert.equal(b.totals.purchaseSubtotal, 29000)
   assert.equal(b.totals.totalPackageCost, 74000)
   assert.ok((await errFields(new SavedBundle({ ...b.toObject(), _id: id(), eventType: 'Funeral' }))).includes('eventType'))
+})
+
+test('Category: required name and slug, unique fields declared', async () => {
+  assert.ok((await errFields(new Category({}))).includes('name'))
+  assert.ok((await errFields(new Category({ name: 'Lighting' }))).includes('slug'))
+  assert.equal(await isValid(new Category({ name: 'Lighting', slug: 'lighting' })), true)
+})
+
+test('SupplierProfile: requires user, business name and location', async () => {
+  const fields = await errFields(new SupplierProfile({}))
+  assert.ok(fields.includes('user'))
+  assert.ok(fields.includes('businessName'))
+  assert.ok(fields.includes('location'))
+  assert.equal(await isValid(new SupplierProfile({
+    user: id(), businessName: 'Event Supplies', location: 'Colombo',
+  })), true)
 })

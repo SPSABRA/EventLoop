@@ -71,7 +71,11 @@ function computeLine(item, order) {
       order.invalidate('items', 'Rental endDate must be on or after startDate')
       return
     }
-    item.rentalSubtotal = (item.dailyRate || 0) * item.days * item.quantity
+    if (!Number.isFinite(item.dailyRate) || item.dailyRate < 0) {
+      order.invalidate('items', 'Rental lines need a valid dailyRate of 0 or more')
+      return
+    }
+    item.rentalSubtotal = item.dailyRate * item.days * item.quantity
     item.depositAmount = (item.depositPerUnit || 0) * item.quantity
     item.lineTotal = item.rentalSubtotal
   } else {

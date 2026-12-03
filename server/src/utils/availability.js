@@ -86,7 +86,24 @@ export function peakReservedQuantity(approvedRequests, startDate, endDate) {
  * Decides if `quantity` units fit in the window.
  * @returns {{available:boolean, peakReserved:number, remaining:number, totalStock:number}}
  */
-export function evaluateAvailability({ totalStock, approvedRequests, startDate, endDate, quantity }) {
+export function evaluateAvailability({ totalStock, approvedRequests = [], startDate, endDate, quantity }) {
+  const validDates =
+    parseDateUTC(startDate) !== null &&
+    parseDateUTC(endDate) !== null &&
+    endDate >= startDate
+  const validStock = Number.isInteger(totalStock) && totalStock >= 0
+  const validQuantity = Number.isInteger(quantity) && quantity >= 1
+
+  if (!validDates || !validStock || !validQuantity || !Array.isArray(approvedRequests)) {
+    return {
+      available: false,
+      reason: 'Invalid dates, stock, quantity, or approved requests',
+      peakReserved: 0,
+      remaining: 0,
+      totalStock: validStock ? totalStock : 0,
+    }
+  }
+
   const peakReserved = peakReservedQuantity(approvedRequests, startDate, endDate)
   const remaining = Math.max(0, totalStock - peakReserved)
   return {
