@@ -1,14 +1,12 @@
 /**
  * EventLoop — Shopping Cart Service (M03 — Frontend Developer)
  *
- * Local-first cart persistence following the same pattern as M05's
- * `rentalService.js`. The cart is intentionally product-catalogue agnostic:
- * `addToCart` accepts a resolved product object so M04 (Catalogue) can call it
- * from product cards/details once the catalogue lands.
+ * The cart accepts a resolved product object from the shared marketplace
+ * catalogue (M04), while retaining productId-only lookup for existing M03
+ * supplier-inventory callers.
  *
- * M07 (Backend API): swap the localStorage reads/writes for
- * `apiClient.get('/cart')` / `apiClient.post('/cart/items')` etc. — the page
- * components only consume the exported functions below.
+ * M07 (Backend API): replace the localStorage reads/writes with the shared
+ * cart endpoints when the backend is ready.
  */
 
 import { getInventory } from './supplierService.js'
@@ -61,16 +59,115 @@ export function clearCart() {
   return writeCart({ items: [] })
 }
 
+/**
+ * Normalize both M03 supplier listings and M04 catalogue products into the
+ * small product shape consumed by the cart. Unknown stock stays null: the
+ * client cannot safely invent a stock count, so the backend must validate it
+ * again at checkout.
+ */
+function normalizeCartProduct(product, fallbackProductId) {
+  if (!product || typeof product !== 'object') return null
+
+  const rawId = product.id ?? product._id ?? fallbackProductId
+  if (rawId == null || String(rawId).trim() === '') return null
+
+  const category =
+    typeof product.category === 'object'
+      ? product.category?.name
+      : product.category
+  const supplier = product.supplier && typeof product.supplier === 'object'
+    ? product.supplier
+    : {}
+
+  let modes = Array.isArray(product.modes) ? product.modes.filter(Boolean) : []
+  if (!modes.length) {
+    const transactionType = String(product.transactionType || '').toLowerCase()
+    if (transactionType.includes('purchase') || product.purchasePrice != null) {
+      modes.push(ORDER_ITEM_MODES.PURCHASE)
+    }
+    if (
+      transactionType.includes('rental') ||
+      product.rental ||
+      product.rentalPrice != null
+    ) {
+      modes.push(ORDER_ITEM_MODES.RENTAL)
+    }
+    if (!modes.length) modes.push(ORDER_ITEM_MODES.PURCHASE)
+  }
+
+  const rental = product.rental && typeof product.rental === 'object'
+    ? product.rental
+    : modes.includes(ORDER_ITEM_MODES.RENTAL)
+      ? {
+          dailyRate: product.rentalPrice ?? product.price,
+          totalStock: product.stock ?? 1,
+          depositPerUnit: product.depositPerUnit ?? 0,
+        }
+      : null
+
+  const rawStock =
+    product.stock ??
+    (modes.includes(ORDER_ITEM_MODES.PURCHASE) ? null : rental?.totalStock ?? null)
+  const numericStock =
+    rawStock == null || rawStock === ''
+      ? null
+      : Number.isFinite(Number(rawStock))
+        ? Math.max(0, Math.floor(Number(rawStock)))
+        : null
+
+  const rawPurchasePrice =
+    product.purchasePrice ??
+    (modes.includes(ORDER_ITEM_MODES.PURCHASE) ? product.price : null)
+
+  return {
+    ...product,
+    id: String(rawId),
+    name: product.name || product.productName || 'Unnamed product',
+    image: product.image || product.gallery?.[0] || '',
+    category: category || product.categoryName || 'Uncategorised',
+    condition: product.condition || 'Condition not specified',
+    supplierName:
+      product.supplierName ||
+      supplier.businessName ||
+      supplier.name ||
+      'Supplier details unavailable',
+    supplierId: product.supplierId ?? supplier.id ?? supplier._id ?? null,
+    modes,
+    purchasePrice:
+      rawPurchasePrice == null || !Number.isFinite(Number(rawPurchasePrice))
+        ? null
+        : Number(rawPurchasePrice),
+    price: Number(product.price || 0),
+    stock: numericStock,
+    rental,
+  }
+}
+
 function findInventoryProduct(productId) {
-  return getInventory().find((p) => p.id === productId) || null
+  if (productId == null) return null
+  return getInventory().find(
+    (p) => String(p.id ?? p._id) === String(productId)
+  ) || null
+}
+
+function resolveCartProduct(product, productId) {
+  // M04 should pass its already-normalized catalogue product directly.
+  // Existing M03 callers may continue passing only productId.
+  const source = product && typeof product === 'object'
+    ? product
+    : findInventoryProduct(productId)
+
+  return normalizeCartProduct(source, productId)
 }
 
 function buildCartLine({ product, mode, quantity, startDate, endDate }) {
   if (mode === ORDER_ITEM_MODES.RENTAL) {
     const meta = product.rental || {}
     const days = calculateRentalDays(startDate, endDate)
-    const dailyRate = meta.dailyRate ?? product.price
-    const depositPerUnit = meta.depositPerUnit ?? Math.round(dailyRate * 1.5)
+    const dailyRate = Number(meta.dailyRate ?? product.rentalPrice ?? product.price)
+    const depositPerUnit = Number(
+      meta.depositPerUnit ?? Math.round(dailyRate * 1.5)
+    )
     return {
       lineId: `${product.id}:rental:${startDate}:${endDate}`,
       mode,
@@ -89,11 +186,11 @@ function buildCartLine({ product, mode, quantity, startDate, endDate }) {
       days,
       lineTotal: dailyRate * days * quantity,
       depositAmount: depositPerUnit * quantity,
-      stock: meta.totalStock ?? 1,
+      stock: meta.totalStock ?? product.stock ?? 1,
     }
   }
 
-  const unitPrice = product.purchasePrice ?? product.price
+  const unitPrice = Number(product.purchasePrice ?? product.price)
   return {
     lineId: `${product.id}:purchase`,
     mode,
@@ -108,21 +205,40 @@ function buildCartLine({ product, mode, quantity, startDate, endDate }) {
     unitPrice,
     lineTotal: unitPrice * quantity,
     depositAmount: 0,
-    stock: product.stock ?? 0,
+    // null means the catalogue did not provide a reliable stock count.
+    stock: product.stock,
   }
 }
 
 /**
  * Adds a product to the cart (or increments an existing matching line).
- * Rental additions are availability-checked against live rental requests
- * (M05 module) so a conflicting period never enters the cart.
  *
- * Replace with `apiClient.post('/cart/items', payload)` when M07 is ready.
+ * M04 usage:
+ *   addToCart({ product, mode: 'purchase', quantity: 1 })
+ *
+ * Backward-compatible M03 usage:
+ *   addToCart({ productId, mode: 'purchase', quantity: 1 })
+ *
+ * Rental additions are availability-checked against M05 rental requests.
  */
-export function addToCart({ productId, mode = ORDER_ITEM_MODES.PURCHASE, quantity = 1, startDate, endDate }) {
-  const product = findInventoryProduct(productId)
-  if (!product) {
-    return { ok: false, error: 'Product not found in the marketplace catalogue.' }
+export function addToCart({
+  product,
+  productId,
+  mode = ORDER_ITEM_MODES.PURCHASE,
+  quantity = 1,
+  startDate,
+  endDate,
+} = {}) {
+  const resolvedProduct = resolveCartProduct(product, productId)
+  if (!resolvedProduct) {
+    return { ok: false, error: 'Product not found. Pass a catalogue product or a valid productId.' }
+  }
+
+  if (
+    mode !== ORDER_ITEM_MODES.PURCHASE &&
+    mode !== ORDER_ITEM_MODES.RENTAL
+  ) {
+    return { ok: false, error: 'Invalid cart item mode.' }
   }
 
   const qty = Math.floor(Number(quantity))
@@ -133,7 +249,7 @@ export function addToCart({ productId, mode = ORDER_ITEM_MODES.PURCHASE, quantit
   const cart = readCart()
 
   if (mode === ORDER_ITEM_MODES.RENTAL) {
-    if (!product.modes?.includes('rental')) {
+    if (!resolvedProduct.modes?.includes(ORDER_ITEM_MODES.RENTAL)) {
       return { ok: false, error: 'This product is not available for rental.' }
     }
 
@@ -143,7 +259,13 @@ export function addToCart({ productId, mode = ORDER_ITEM_MODES.PURCHASE, quantit
     }
 
     const availability = checkRentalAvailability({
-      product: { ...product, totalStock: product.rental?.totalStock ?? 1 },
+      product: {
+        ...resolvedProduct,
+        totalStock:
+          resolvedProduct.rental?.totalStock ??
+          resolvedProduct.stock ??
+          1,
+      },
       bookings: getRentalRequests(),
       startDate,
       endDate,
@@ -152,26 +274,41 @@ export function addToCart({ productId, mode = ORDER_ITEM_MODES.PURCHASE, quantit
     if (!availability.available) {
       return { ok: false, error: availability.reason }
     }
-  } else if (!product.modes?.includes('purchase')) {
+  } else if (!resolvedProduct.modes?.includes(ORDER_ITEM_MODES.PURCHASE)) {
     return { ok: false, error: 'This product is not available for purchase.' }
   }
 
-  const line = buildCartLine({ product, mode, quantity: qty, startDate, endDate })
-  const existing = cart.items.find((i) => i.lineId === line.lineId)
+  const line = buildCartLine({
+    product: resolvedProduct,
+    mode,
+    quantity: qty,
+    startDate,
+    endDate,
+  })
+  const existing = cart.items.find((item) => item.lineId === line.lineId)
   const requestedTotal = (existing?.quantity || 0) + qty
+  const stockLimit = line.stock ?? existing?.stock ?? null
 
-  if (requestedTotal > line.stock) {
+  // Only enforce the client-side limit when the catalogue supplied a known
+  // stock value. M07 must still validate stock authoritatively at checkout.
+  if (stockLimit != null && requestedTotal > stockLimit) {
     return {
       ok: false,
-      error: `Only ${line.stock} unit(s) available for ${
+      error: `Only ${stockLimit} unit(s) available for ${
         mode === ORDER_ITEM_MODES.RENTAL ? 'these dates' : 'purchase'
       }.`,
     }
   }
 
   if (existing) {
-    cart.items = cart.items.map((i) =>
-      i.lineId === line.lineId ? { ...i, quantity: requestedTotal, ...recalculateLine(i.mode, { ...i, quantity: requestedTotal }) } : i
+    cart.items = cart.items.map((item) =>
+      item.lineId === line.lineId
+        ? {
+            ...item,
+            quantity: requestedTotal,
+            ...recalculateLine(item.mode, { ...item, quantity: requestedTotal }),
+          }
+        : item
     )
   } else {
     cart.items.push(line)
@@ -190,12 +327,13 @@ function recalculateLine(mode, line) {
 }
 
 /**
- * Updates the quantity of a cart line, re-validating rental availability
- * (ignoring the line's own future contribution — the cart is not a booking).
+ * Updates a cart line quantity. Rental availability is checked from the stock
+ * and product id saved on the cart line, so M04 products do not need to exist
+ * in M03's separate supplier-inventory store.
  */
 export function updateCartQuantity(lineId, quantity) {
   const cart = readCart()
-  const line = cart.items.find((i) => i.lineId === lineId)
+  const line = cart.items.find((item) => item.lineId === lineId)
   if (!line) {
     return { ok: false, error: 'Cart item not found.' }
   }
@@ -204,14 +342,16 @@ export function updateCartQuantity(lineId, quantity) {
   if (!Number.isInteger(qty) || qty < 1) {
     return { ok: false, error: 'Quantity must be at least 1.' }
   }
-  if (qty > line.stock) {
+  if (line.stock != null && qty > line.stock) {
     return { ok: false, error: `Only ${line.stock} unit(s) available.` }
   }
 
   if (line.mode === ORDER_ITEM_MODES.RENTAL) {
-    const product = findInventoryProduct(line.productId)
     const availability = checkRentalAvailability({
-      product: { ...product, totalStock: product.rental?.totalStock ?? 1 },
+      product: {
+        id: line.productId,
+        totalStock: line.stock ?? 1,
+      },
       bookings: getRentalRequests(),
       startDate: line.startDate,
       endDate: line.endDate,
@@ -222,8 +362,10 @@ export function updateCartQuantity(lineId, quantity) {
     }
   }
 
-  cart.items = cart.items.map((i) =>
-    i.lineId === lineId ? { ...i, quantity: qty, ...recalculateLine(i.mode, { ...i, quantity: qty }) } : i
+  cart.items = cart.items.map((item) =>
+    item.lineId === lineId
+      ? { ...item, quantity: qty, ...recalculateLine(item.mode, { ...item, quantity: qty }) }
+      : item
   )
   writeCart(cart)
   return { ok: true, cart }
@@ -234,7 +376,7 @@ export function updateCartQuantity(lineId, quantity) {
  */
 export function updateCartRentalDates(lineId, startDate, endDate) {
   const cart = readCart()
-  const line = cart.items.find((i) => i.lineId === lineId)
+  const line = cart.items.find((item) => item.lineId === lineId)
   if (!line || line.mode !== ORDER_ITEM_MODES.RENTAL) {
     return { ok: false, error: 'Rental cart item not found.' }
   }
@@ -244,9 +386,11 @@ export function updateCartRentalDates(lineId, startDate, endDate) {
     return { ok: false, error: dateCheck.error }
   }
 
-  const product = findInventoryProduct(line.productId)
   const availability = checkRentalAvailability({
-    product: { ...product, totalStock: product.rental?.totalStock ?? 1 },
+    product: {
+      id: line.productId,
+      totalStock: line.stock ?? 1,
+    },
     bookings: getRentalRequests(),
     startDate,
     endDate,
@@ -258,24 +402,24 @@ export function updateCartRentalDates(lineId, startDate, endDate) {
 
   const days = calculateRentalDays(startDate, endDate)
   const newLineId = `${line.productId}:rental:${startDate}:${endDate}`
-  if (cart.items.some((i) => i.lineId === newLineId && i.lineId !== lineId)) {
+  if (cart.items.some((item) => item.lineId === newLineId && item.lineId !== lineId)) {
     return {
       ok: false,
       error: 'This product is already in your cart for the selected dates. Adjust the quantity on the existing line instead.',
     }
   }
 
-  cart.items = cart.items.map((i) =>
-    i.lineId === lineId
+  cart.items = cart.items.map((item) =>
+    item.lineId === lineId
       ? {
-          ...i,
+          ...item,
           startDate,
           endDate,
           days,
           lineId: newLineId,
-          lineTotal: i.dailyRate * days * i.quantity,
+          lineTotal: item.dailyRate * days * item.quantity,
         }
-      : i
+      : item
   )
   writeCart(cart)
   return { ok: true, cart }
@@ -283,7 +427,7 @@ export function updateCartRentalDates(lineId, startDate, endDate) {
 
 export function removeCartItem(lineId) {
   const cart = readCart()
-  cart.items = cart.items.filter((i) => i.lineId !== lineId)
+  cart.items = cart.items.filter((item) => item.lineId !== lineId)
   writeCart(cart)
   return { ok: true, cart }
 }
