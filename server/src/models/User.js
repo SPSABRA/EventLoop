@@ -42,6 +42,8 @@ const userSchema = new Schema(
       match: [/^\+?[0-9 ()-]{7,20}$/, 'Please provide a valid phone number'],
     },
     address: { type: addressSchema, default: () => ({}) },
+    /** Incremented on logout or password change to revoke active JWTs. */
+    tokenVersion: { type: Number, default: 0, select: false },
   },
   { timestamps: true }
 )
@@ -58,6 +60,7 @@ userSchema.set('toJSON', {
   versionKey: false,
   transform(_doc, ret) {
     delete ret.password
+    delete ret.tokenVersion
     return ret
   },
 })

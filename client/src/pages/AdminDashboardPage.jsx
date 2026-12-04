@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowUpRight,
   Banknote,
@@ -26,10 +26,20 @@ import AdminSuppliersPanel from '../components/admin/AdminSuppliersPanel.jsx'
 import AdminOrdersPanel from '../components/admin/AdminOrdersPanel.jsx'
 import AdminRentalsPanel from '../components/admin/AdminRentalsPanel.jsx'
 import { OrderStatusBadge } from '../components/orders/OrderBadges.jsx'
-import { getUsers } from '../services/adminService.js'
+import { getUsers, syncAdminStatusMaps } from '../services/adminService.js'
 import { getOrders, cancelOrder } from '../services/orderService.js'
 import { getRentalRequests } from '../services/rentalService.js'
-import { getInventory, getSupplierProfiles } from '../services/supplierService.js'
+import {
+  getInventory,
+  getSupplierProfiles,
+  replaceSupplierProfiles,
+} from '../services/supplierService.js'
+import { replacePlatformAccounts } from '../services/accountService.js'
+import {
+  USER_ROLES,
+  fetchAdminUsers,
+  fetchSuppliers,
+} from '../services/authService.js'
 import { MARKETPLACE_CATEGORIES } from '../data/marketplaceData.js'
 import {
   ORDER_STATUS,
@@ -53,6 +63,50 @@ function AdminDashboardPage() {
   const [, setRefreshTick] = useState(0)
 
   const refresh = () => setRefreshTick((t) => t + 1)
+
+  useEffect(() => {
+    let active = true
+    const syncDirectory = async () => {
+      const [usersRes, suppliersRes] = await Promise.all([
+        fetchAdminUsers(),
+        fetchSuppliers(),
+      ])
+      if (!active) return
+
+      const userStatuses = {}
+      const supplierStatuses = {}
+
+      if (usersRes.ok) {
+        const customers = []
+        const admins = []
+        for (const u of usersRes.users) {
+          userStatuses[u.id] = u.status
+          if (u.role === USER_ROLES.CUSTOMER) customers.push(u)
+          if (u.role === USER_ROLES.ADMIN) admins.push(u)
+        }
+        replacePlatformAccounts({ customers, admins })
+      }
+
+      if (suppliersRes.ok) {
+        for (const s of suppliersRes.suppliers) {
+          supplierStatuses[s.id] = s.status
+          if (s.accountStatus) {
+            userStatuses[s.id] = s.accountStatus
+          }
+        }
+        replaceSupplierProfiles(suppliersRes.suppliers)
+      }
+
+      if (usersRes.ok || suppliersRes.ok) {
+        syncAdminStatusMaps({ userStatuses, supplierStatuses })
+        setRefreshTick((t) => t + 1)
+      }
+    }
+    syncDirectory()
+    return () => {
+      active = false
+    }
+  }, [])
 
   // Read-through data loads (cheap localStorage lookups, always fresh after
   // actions because `refresh()` re-renders the page).

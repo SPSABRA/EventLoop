@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Search, ShieldOff, UserCheck, Users } from 'lucide-react'
+import { AlertTriangle, Search, ShieldOff, UserCheck, Users } from 'lucide-react'
 import Input from '../ui/Input.jsx'
 import Select from '../ui/Select.jsx'
 import Button from '../ui/Button.jsx'
@@ -10,6 +10,7 @@ import {
   USER_ROLES,
   USER_STATUSES,
 } from '../../services/adminService.js'
+import { updateAdminUserStatus } from '../../services/authService.js'
 import { formatDisplayDate, getNameInitials } from '../../utils/orderUtils.js'
 
 const ROLE_VARIANTS = {
@@ -26,6 +27,8 @@ const ROLE_FILTERS = ['All', USER_ROLES.CUSTOMER, USER_ROLES.SUPPLIER, USER_ROLE
 function AdminUsersPanel({ onChange }) {
   const [roleFilter, setRoleFilter] = useState('All')
   const [query, setQuery] = useState('')
+  const [actionError, setActionError] = useState('')
+  const [busyId, setBusyId] = useState('')
 
   // Read-through on every render: cheap localStorage lookup, always fresh
   // after parent/admin actions (the parent re-renders via its refresh tick).
@@ -41,13 +44,20 @@ function AdminUsersPanel({ onChange }) {
     )
   }, [users, roleFilter, query])
 
-  const handleToggleStatus = (user) => {
-    setUserStatus(
-      user.id,
+  const handleToggleStatus = async (user) => {
+    const nextStatus =
       user.status === USER_STATUSES.ACTIVE
         ? USER_STATUSES.SUSPENDED
         : USER_STATUSES.ACTIVE
-    )
+    setActionError('')
+    setBusyId(user.id)
+    const res = await updateAdminUserStatus(user.userId || user.id, nextStatus)
+    setBusyId('')
+    if (!res.ok) {
+      setActionError(res.error)
+      return
+    }
+    setUserStatus(user.id, nextStatus)
     onChange?.()
   }
 
@@ -60,7 +70,7 @@ function AdminUsersPanel({ onChange }) {
           </h3>
           <p className="text-xs text-slate-500">
             Suspend or re-activate customer, supplier, and administrator
-            accounts. Role assignment will be handled by M09's auth module.
+            accounts. Role-based access is enforced by the authentication API.
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3 w-full sm:w-auto">
@@ -84,6 +94,13 @@ function AdminUsersPanel({ onChange }) {
           </div>
         </div>
       </div>
+
+      {actionError && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2 font-medium">
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      )}
 
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
         {filtered.length === 0 ? (
@@ -138,6 +155,7 @@ function AdminUsersPanel({ onChange }) {
                     <Button
                       variant={user.status === USER_STATUSES.ACTIVE ? 'secondary' : 'primary'}
                       size="sm"
+                      disabled={busyId === user.id}
                       onClick={() => handleToggleStatus(user)}
                     >
                       {user.status === USER_STATUSES.ACTIVE ? (
