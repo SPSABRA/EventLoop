@@ -40,7 +40,7 @@ function ProductDetailsPage() {
 
   function handleAddToCart() {
     setCartMessage('')
-    const result = addToCart({ product, productId: product.id, mode: 'purchase', quantity: 1 })
+    const result = addToCart({ product, mode: 'purchase', quantity: 1 })
     if (!result.ok) {
       setCartMessage(result.error || 'Unable to add this product to your cart.')
       return
