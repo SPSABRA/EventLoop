@@ -59,7 +59,7 @@ function OrdersPage() {
   const [query, setQuery] = useState('')
   const [expandedOrderId, setExpandedOrderId] = useState(null)
   const [actionError, setActionError] = useState('')
-  const [, setRefreshTick] = useState(0)
+  const [refreshTick, setRefreshTick] = useState(0)
 
   useEffect(() => {
     const handler = () => setCustomer(getCurrentCustomer())
@@ -67,11 +67,10 @@ function OrdersPage() {
     return () => window.removeEventListener(IDENTITY_CHANGED_EVENT, handler)
   }, [])
 
-  // Read-through data load (cheap localStorage lookup, always fresh after
-  // actions because `refresh()` re-renders the page).
+  // Re-read persisted orders whenever the customer or an order action changes.
   const orders = useMemo(
     () => (customer ? getOrdersForCustomer(customer.id) : []),
-    [customer]
+    [customer, refreshTick]
   )
 
   const statusCounts = useMemo(() => countOrdersByStatus(orders), [orders])
@@ -99,7 +98,7 @@ function OrdersPage() {
   const handleCancel = (orderId, reason) => {
     const res = cancelOrder(orderId, reason || 'Cancelled by customer.')
     setActionError(res.ok ? '' : res.error)
-    refresh()
+    if (res.ok) refresh()
     return res
   }
 
