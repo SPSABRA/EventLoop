@@ -1,8 +1,21 @@
 import { Link } from 'react-router-dom'
 import { Package, MapPin, Mail, Layers, ArrowUpRight } from 'lucide-react'
 import PageContainer from './ui/PageContainer.jsx'
+import { useAuth } from '../context/useAuth.js'
+import { USER_ROLES } from '../services/authService.js'
 
 function Footer() {
+  const { isAuthenticated, loading, role } = useAuth()
+
+  // Keep role-specific links hidden until the current session has been checked.
+  const isGuest = !loading && !isAuthenticated
+  const isCustomer = !loading && isAuthenticated && role === USER_ROLES.CUSTOMER
+  const isSupplier = !loading && isAuthenticated && role === USER_ROLES.SUPPLIER
+  const isAdmin = !loading && isAuthenticated && role === USER_ROLES.ADMIN
+  const hasKnownRole = isCustomer || isSupplier || isAdmin
+  const showAccountLinks = isGuest || hasKnownRole
+  const showSupplierLinks = isGuest || isSupplier
+
   return (
     <footer className="bg-slate-900 text-slate-300 border-t border-slate-800">
       <PageContainer className="py-14 lg:py-16">
@@ -41,10 +54,10 @@ function Footer() {
             </div>
           </div>
 
-          {/* Marketplace & Catalog Links */}
+          {/* Public Marketplace Links */}
           <div className="lg:col-span-3 space-y-3">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-              Marketplace Catalog
+              Marketplace & Information
             </h3>
             <ul className="space-y-2.5 text-sm">
               <li>
@@ -79,40 +92,6 @@ function Footer() {
                   Event Bundle Builder
                 </Link>
               </li>
-            </ul>
-          </div>
-
-          {/* Suppliers & Operations */}
-          <div className="lg:col-span-3 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-              For Suppliers
-            </h3>
-            <ul className="space-y-2.5 text-sm">
-              <li>
-                <Link
-                  to="/suppliers?view=onboarding"
-                  className="inline-flex items-center gap-1 text-slate-400 hover:text-white transition-colors"
-                >
-                  <span>Become a Supplier</span>
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/suppliers?view=listings"
-                  className="text-slate-400 hover:text-white transition-colors"
-                >
-                  List Purchase & Rental Gear
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/suppliers"
-                  className="text-slate-400 hover:text-white transition-colors"
-                >
-                  Rental Approvals & Returns
-                </Link>
-              </li>
               <li>
                 <Link
                   to="/how-it-works"
@@ -124,62 +103,119 @@ function Footer() {
             </ul>
           </div>
 
-          {/* Account & Access */}
-          <div className="lg:col-span-2 space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
-              Account & Access
-            </h3>
-            <ul className="space-y-2.5 text-sm">
-              <li>
-                <Link
-                  to="/login"
-                  className="text-slate-400 hover:text-white transition-colors"
-                >
-                  Sign In
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/register"
-                  className="text-slate-400 hover:text-white transition-colors"
-                >
-                  Customer Registration
-                </Link>
-              </li>                
-              <li>
-                <Link
-                  to="/account"
-                  className="text-slate-400 hover:text-white transition-colors"
-                >
-                  My Account
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/orders"
-                  className="text-slate-400 hover:text-white transition-colors"
-                >
-                  My Orders
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/admin"
-                  className="text-slate-400 hover:text-white transition-colors"
-                >
-                  Admin Dashboard
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/suppliers?view=portal"
-                  className="text-slate-400 hover:text-white transition-colors"
-                >
-                  Supplier Portal
-                </Link>
-              </li>          
-            </ul>
-          </div>
+          {/* Supplier Links: public registration for guests, portal for suppliers */}
+          {showSupplierLinks && (
+            <div className="lg:col-span-3 space-y-3">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
+                {isSupplier ? 'Supplier Workspace' : 'For Suppliers'}
+              </h3>
+              <ul className="space-y-2.5 text-sm">
+                {isGuest && (
+                  <li>
+                    <Link
+                      to="/register?role=supplier"
+                      className="inline-flex items-center gap-1 text-slate-400 hover:text-white transition-colors"
+                    >
+                      <span>Become a Supplier</span>
+                      <ArrowUpRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </li>
+                )}
+                {isSupplier && (
+                  <li>
+                    <Link
+                      to="/suppliers"
+                      className="text-slate-400 hover:text-white transition-colors"
+                    >
+                      Supplier Dashboard
+                    </Link>
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
+
+          {/* Account and role-specific links */}
+          {showAccountLinks && (
+            <div
+              className={`space-y-3 ${showSupplierLinks ? 'lg:col-span-2' : 'lg:col-span-5'}`}
+            >
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-white">
+                {isCustomer
+                  ? 'Customer Account'
+                  : isSupplier
+                    ? 'Account & Profile'
+                    : isAdmin
+                      ? 'Administration'
+                      : 'Account & Access'}
+              </h3>
+              <ul className="space-y-2.5 text-sm">
+                {isGuest && (
+                  <>
+                    <li>
+                      <Link
+                        to="/login"
+                        className="text-slate-400 hover:text-white transition-colors"
+                      >
+                        Sign In
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        to="/register"
+                        className="text-slate-400 hover:text-white transition-colors"
+                      >
+                        Customer Registration
+                      </Link>
+                    </li>
+                  </>
+                )}
+
+                {isCustomer && (
+                  <>
+                    <li>
+                      <Link
+                        to="/account"
+                        className="text-slate-400 hover:text-white transition-colors"
+                      >
+                        My Account
+                      </Link>
+                    </li>
+                    <li>
+                      <Link
+                        to="/orders"
+                        className="text-slate-400 hover:text-white transition-colors"
+                      >
+                        My Orders
+                      </Link>
+                    </li>
+                  </>
+                )}
+
+                {isAdmin && (
+                  <li>
+                    <Link
+                      to="/admin"
+                      className="text-slate-400 hover:text-white transition-colors"
+                    >
+                      Admin Dashboard
+                    </Link>
+                  </li>
+                )}
+
+                {hasKnownRole && (
+                  <li>
+                    <Link
+                      to="/profile"
+                      className="text-slate-400 hover:text-white transition-colors"
+                    >
+                      My Profile
+                    </Link>
+                  </li>
+                )}
+              </ul>
+            </div>
+          )}
         </div>
 
         {/* Bottom Status Bar */}
