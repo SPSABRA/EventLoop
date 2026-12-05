@@ -9,6 +9,8 @@ import {
   updateRentalCollectionLifecycle,
   processDepositRefund,
   resetDemoRentals,
+  createIdempotencyKey,
+  fetchWithRetry,
 } from './rentalService.js'
 import {
   LIFECYCLE_STATUS,
@@ -105,4 +107,69 @@ test('rentalService resolves and approves dynamic supplier inventory listings (M
   } finally {
     restore()
   }
+})
+
+test('submitRentalRequest deduplicates repeated calls with the same idempotencyKey', () => {
+  const restore = installLocalStorageMock()
+  try {
+    resetDemoRentals()
+    const today = getTodayDateString()
+    const key = createIdempotencyKey()
+    const payload = {
+      productId: 'prd-103',
+      startDate: addDaysToDateString(today, 10),
+      endDate: addDaysToDateString(today, 11),
+      quantity: 1,
+      customerName: 'Nazmi',
+      customerPhone: '+94 77 111 2222',
+      eventType: 'Wedding',
+      idempotencyKey: key,
+    }
+
+    const first = submitRentalRequest(payload)
+    assert.equal(first.ok, true)
+    assert.equal(Boolean(first.deduplicated), false)
+
+    const second = submitRentalRequest(payload)
+    assert.equal(second.ok, true)
+    assert.equal(second.deduplicated, true)
+    assert.equal(second.data.id, first.data.id)
+    assert.equal(second.requests.length, first.requests.length)
+  } finally {
+    restore()
+  }
+})
+
+test('fetchWithRetry retries transient errors and fails fast on 4xx client errors', async () => {
+  let transientCalls = 0
+  const okResult = await fetchWithRetry(
+    async () => {
+      transientCalls += 1
+      if (transientCalls < 3) {
+        const err = new Error('Temporary 503')
+        err.response = { status: 503 }
+        throw err
+      }
+      return 'ok'
+    },
+    { retries: 2, baseDelayMs: 5 }
+  )
+  assert.equal(okResult, 'ok')
+  assert.equal(transientCalls, 3)
+
+  let conflictCalls = 0
+  await assert.rejects(
+    () =>
+      fetchWithRetry(
+        async () => {
+          conflictCalls += 1
+          const err = new Error('Conflict')
+          err.response = { status: 409 }
+          throw err
+        },
+        { retries: 2, baseDelayMs: 5 }
+      ),
+    /Conflict/
+  )
+  assert.equal(conflictCalls, 1)
 })

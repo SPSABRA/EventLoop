@@ -21,6 +21,7 @@ import {
   addDaysToDateString,
   formatLKR,
 } from '../../utils/rentalUtils.js'
+import { createIdempotencyKey } from '../../services/rentalService.js'
 
 function RentalBookingSection({
   products,
@@ -41,6 +42,8 @@ function RentalBookingSection({
   const [eventType, setEventType] = useState('Wedding / Reception')
   const [notes, setNotes] = useState('')
   const [feedback, setFeedback] = useState(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [idempotencyKey, setIdempotencyKey] = useState(() => createIdempotencyKey())
 
   const parsedQuantity = quantity === '' ? 0 : Number(quantity)
 
@@ -68,33 +71,52 @@ function RentalBookingSection({
     onSelectProduct(e.target.value)
     setQuantity(1)
     setFeedback(null)
+    setIdempotencyKey(createIdempotencyKey())
+  }
+
+  const handleStartDateChange = (e) => {
+    const nextStart = e.target.value
+    setStartDate(nextStart)
+    if (nextStart && (!endDate || endDate < nextStart)) {
+      setEndDate(nextStart)
+    }
+    setFeedback(null)
+    setIdempotencyKey(createIdempotencyKey())
   }
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    if (isSubmitting) return
     setFeedback(null)
+    setIsSubmitting(true)
 
-    const result = onSubmitRequest({
-      productId: activeProduct.id,
-      startDate,
-      endDate,
-      quantity: parsedQuantity,
-      customerName,
-      customerPhone,
-      eventType,
-      notes,
-    })
+    try {
+      const result = onSubmitRequest({
+        productId: activeProduct.id,
+        startDate,
+        endDate,
+        quantity: parsedQuantity,
+        customerName,
+        customerPhone,
+        eventType,
+        notes,
+        idempotencyKey,
+      })
 
-    if (!result.ok) {
-      setFeedback({ type: 'error', message: result.error })
-      return
+      if (!result.ok) {
+        setFeedback({ type: 'error', message: result.error })
+        return
+      }
+
+      setFeedback({
+        type: 'success',
+        message: `Rental request ${result.data.id} submitted! Awaiting supplier approval.`,
+      })
+      setNotes('')
+      setIdempotencyKey(createIdempotencyKey())
+    } finally {
+      setIsSubmitting(false)
     }
-
-    setFeedback({
-      type: 'success',
-      message: `Rental request ${result.data.id} submitted! Awaiting supplier approval.`,
-    })
-    setNotes('')
   }
 
   return (
@@ -243,10 +265,7 @@ function RentalBookingSection({
               label="Start Date"
               min={today}
               value={startDate}
-              onChange={(e) => {
-                setStartDate(e.target.value)
-                setFeedback(null)
-              }}
+              onChange={handleStartDateChange}
               required
             />
             <Input
@@ -258,6 +277,7 @@ function RentalBookingSection({
               onChange={(e) => {
                 setEndDate(e.target.value)
                 setFeedback(null)
+                setIdempotencyKey(createIdempotencyKey())
               }}
               required
             />
@@ -271,6 +291,7 @@ function RentalBookingSection({
               onChange={(e) => {
                 setQuantity(e.target.value)
                 setFeedback(null)
+                setIdempotencyKey(createIdempotencyKey())
               }}
               required
             />
@@ -388,13 +409,15 @@ function RentalBookingSection({
               type="submit"
               variant="primary"
               size="lg"
-              disabled={!availability.available}
+              disabled={!availability.available || isSubmitting}
               className={
-                !availability.available ? 'opacity-50 cursor-not-allowed' : ''
+                !availability.available || isSubmitting
+                  ? 'opacity-50 cursor-not-allowed'
+                  : ''
               }
             >
               <PackageCheck className="w-4 h-4" />
-              <span>Submit Rental Request</span>
+              <span>{isSubmitting ? 'Submitting...' : 'Submit Rental Request'}</span>
             </Button>
           </div>
         </form>

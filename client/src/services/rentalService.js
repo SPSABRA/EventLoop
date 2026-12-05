@@ -13,6 +13,64 @@ import {
 import { getInventory } from './supplierService.js'
 
 const STORAGE_KEY = 'eventloop_rental_requests_v1'
+export const RENTALS_CHANGED_EVENT = 'eventloop:rentals-changed'
+
+/**
+ * Generates a unique idempotency key for rental request submissions so
+ * double-clicks or retried POST calls cannot create duplicate bookings.
+ */
+export function createIdempotencyKey() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID()
+  }
+  return `rnt-key-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+/**
+ * Retries safe read operations (e.g., apiClient GET calls) on transient
+ * network, timeout, or 5xx errors while failing immediately on 4xx errors.
+ */
+export async function fetchWithRetry(
+  requestFn,
+  { retries = 2, baseDelayMs = 250 } = {}
+) {
+  let attempt = 0
+  while (true) {
+    try {
+      return await requestFn()
+    } catch (error) {
+      const status = error?.response?.status
+      const isClientError = status >= 400 && status < 500
+      if (isClientError || attempt >= retries) {
+        throw error
+      }
+      attempt += 1
+      const delay = baseDelayMs * 2 ** (attempt - 1)
+      await new Promise((resolve) => setTimeout(resolve, delay))
+    }
+  }
+}
+
+/**
+ * Subscribes to local and cross-tab rental storage updates.
+ */
+export function subscribeToRentalChanges(onChange) {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+    return () => {}
+  }
+  const handleCustom = () => onChange()
+  const handleStorage = (event) => {
+    if (!event.key || event.key === STORAGE_KEY) {
+      onChange()
+    }
+  }
+  window.addEventListener(RENTALS_CHANGED_EVENT, handleCustom)
+  window.addEventListener('storage', handleStorage)
+  return () => {
+    window.removeEventListener(RENTALS_CHANGED_EVENT, handleCustom)
+    window.removeEventListener('storage', handleStorage)
+  }
+}
 
 function readStoredRequests() {
   if (typeof window === 'undefined' || !window.localStorage) {
@@ -36,6 +94,9 @@ function readStoredRequests() {
 function writeStoredRequests(requests) {
   if (typeof window !== 'undefined' && window.localStorage) {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(requests))
+    if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(RENTALS_CHANGED_EVENT, { detail: requests }))
+    }
   }
   return requests
 }
@@ -123,6 +184,15 @@ export function submitRentalRequest(payload) {
   }
 
   const currentRequests = readStoredRequests()
+  if (payload.idempotencyKey) {
+    const existing = currentRequests.find(
+      (r) => r.idempotencyKey && r.idempotencyKey === payload.idempotencyKey
+    )
+    if (existing) {
+      return { ok: true, data: existing, requests: currentRequests, deduplicated: true }
+    }
+  }
+
   const availability = checkRentalAvailability({
     product,
     bookings: currentRequests,
@@ -174,6 +244,7 @@ export function submitRentalRequest(payload) {
     depositStatus: DEPOSIT_STATUS.PENDING_HOLD,
     notes: String(payload.notes || '').trim(),
     supplierNote: '',
+    idempotencyKey: payload.idempotencyKey || null,
     createdAt: getTodayDateString(),
   }
 

@@ -37,6 +37,7 @@ function SupplierRentalManager({
   const [refundNotes, setRefundNotes] = useState({})
   const [deductions, setDeductions] = useState({})
   const [actionAlert, setActionAlert] = useState(null)
+  const [busyId, setBusyId] = useState(null)
 
   const filtered = bookings.filter((b) =>
     statusFilter === 'All' ? true : b.requestStatus === statusFilter
@@ -56,12 +57,18 @@ function SupplierRentalManager({
       b.lifecycleStatus === LIFECYCLE_STATUS.RETURNED
   ).length
 
-  const runAction = (fn) => {
-    const res = fn()
-    if (res && !res.ok) {
-      setActionAlert({ type: 'error', message: res.error })
-    } else {
-      setActionAlert(null)
+  const runAction = (rentalId, fn) => {
+    if (busyId === rentalId) return
+    setBusyId(rentalId)
+    try {
+      const res = fn()
+      if (res && !res.ok) {
+        setActionAlert({ type: 'error', message: res.error })
+      } else {
+        setActionAlert(null)
+      }
+    } finally {
+      setBusyId(null)
     }
   }
 
@@ -154,6 +161,7 @@ function SupplierRentalManager({
           const noteValue = supplierNotes[rental.id] ?? ''
           const refundNoteValue = refundNotes[rental.id] ?? ''
           const deductionValue = deductions[rental.id] ?? '0'
+          const isBusy = busyId === rental.id
 
           return (
             <article
@@ -238,14 +246,16 @@ function SupplierRentalManager({
                     <Button
                       variant="primary"
                       size="md"
-                      disabled={!overlapCheck.available}
+                      disabled={!overlapCheck.available || isBusy}
                       className={
-                        !overlapCheck.available
+                        !overlapCheck.available || isBusy
                           ? 'opacity-50 cursor-not-allowed'
                           : ''
                       }
                       onClick={() =>
-                        runAction(() => onApprove(rental.id, noteValue))
+                        runAction(rental.id, () =>
+                          onApprove(rental.id, noteValue)
+                        )
                       }
                     >
                       <CheckCircle2 className="w-4 h-4" />
@@ -254,8 +264,11 @@ function SupplierRentalManager({
                     <Button
                       variant="secondary"
                       size="md"
+                      disabled={isBusy}
                       onClick={() =>
-                        runAction(() => onReject(rental.id, noteValue))
+                        runAction(rental.id, () =>
+                          onReject(rental.id, noteValue)
+                        )
                       }
                     >
                       <XCircle className="w-4 h-4 text-rose-600" />
@@ -276,8 +289,9 @@ function SupplierRentalManager({
                     <Button
                       variant="primary"
                       size="sm"
+                      disabled={isBusy}
                       onClick={() =>
-                        runAction(() =>
+                        runAction(rental.id, () =>
                           onUpdateLifecycle(
                             rental.id,
                             LIFECYCLE_STATUS.COLLECTED
@@ -301,8 +315,9 @@ function SupplierRentalManager({
                     <Button
                       variant="primary"
                       size="sm"
+                      disabled={isBusy}
                       onClick={() =>
-                        runAction(() =>
+                        runAction(rental.id, () =>
                           onUpdateLifecycle(
                             rental.id,
                             LIFECYCLE_STATUS.RETURNED
@@ -353,9 +368,10 @@ function SupplierRentalManager({
                       <Button
                         variant="primary"
                         size="md"
+                        disabled={isBusy}
                         className="w-full sm:w-auto"
                         onClick={() =>
-                          runAction(() =>
+                          runAction(rental.id, () =>
                             onProcessRefund(rental.id, {
                               deductionAmount: Number(deductionValue) || 0,
                               supplierNote: refundNoteValue,

@@ -36,13 +36,20 @@ function getStepIndex(lifecycleStatus) {
 function RentalStatusTracker({ bookings, onCancelRequest }) {
   const [statusFilter, setStatusFilter] = useState('All')
   const [cancelError, setCancelError] = useState('')
+  const [cancellingId, setCancellingId] = useState(null)
 
   const handleCancel = (rentalId) => {
-    const res = onCancelRequest?.(rentalId)
-    if (res && !res.ok) {
-      setCancelError(res.error || 'Unable to cancel rental request.')
-    } else {
-      setCancelError('')
+    if (cancellingId === rentalId) return
+    setCancellingId(rentalId)
+    try {
+      const res = onCancelRequest?.(rentalId)
+      if (res && !res.ok) {
+        setCancelError(res.error || 'Unable to cancel rental request.')
+      } else {
+        setCancelError('')
+      }
+    } finally {
+      setCancellingId(null)
     }
   }
 
@@ -211,10 +218,15 @@ function RentalStatusTracker({ bookings, onCancelRequest }) {
                     <Button
                       variant="secondary"
                       size="sm"
+                      disabled={cancellingId === rental.id}
                       onClick={() => handleCancel(rental.id)}
                     >
                       <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                      <span>Cancel Request</span>
+                      <span>
+                        {cancellingId === rental.id
+                          ? 'Cancelling...'
+                          : 'Cancel Request'}
+                      </span>
                     </Button>
                   )}
                 </div>
