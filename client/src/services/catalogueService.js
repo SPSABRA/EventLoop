@@ -11,7 +11,13 @@ const demoProducts = FEATURED_PRODUCTS.map((product) => ({
   rental: product.transactionType.includes('Rental')
     ? { dailyRate: product.price, totalStock: 1, depositPerUnit: 0, depositTerms: 'Confirm deposit terms with the supplier.' }
     : null,
-  stock: product.transactionType === 'Rental' ? null : Number((product.availabilityStatus.match(/\d+/) || [0])[0]),
+  stock: product.transactionType === 'Rental'
+    ? null
+    : /out of stock|sold out|currently unavailable/i.test(product.availabilityStatus)
+      ? 0
+      : (product.availabilityStatus.match(/\d+/)
+          ? Number(product.availabilityStatus.match(/\d+/)[0])
+          : null),
   ratingAverage: 0,
   ratingCount: 0,
 }))
@@ -37,7 +43,9 @@ export function normalizeProduct(product = {}) {
   const supplierName = supplier?.businessName || supplier?.name || product.supplierName || 'Supplier details unavailable'
   const id = product.id || product._id
   const transactionType = product.transactionType || (modes.includes('purchase') && modes.includes('rental') ? 'Purchase & Rental' : modes.includes('rental') ? 'Rental' : 'Purchase')
-  const stock = product.stock ?? rental?.totalStock ?? null
+  const stock =
+    product.stock ??
+    (modes.includes('purchase') ? null : rental?.totalStock ?? null)
   return {
     ...product,
     id,
