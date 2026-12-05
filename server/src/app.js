@@ -3,6 +3,13 @@ import cors from 'cors'
 import authRoutes from './routes/authRoutes.js'
 import userRoutes from './routes/userRoutes.js'
 import supplierRoutes from './routes/supplierRoutes.js'
+import categoryRoutes from './routes/categoryRoutes.js';
+import productRoutes from './routes/productRoutes.js';
+import cartRoutes from './routes/cartRoutes.js';
+import rentalRoutes from './routes/rentalRoutes.js';
+import orderRoutes from './routes/orderRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
+
 
 export function createApp() {
   const app = express()
@@ -39,6 +46,14 @@ export function createApp() {
   app.use('/api/auth', authRoutes)
   app.use('/api/users', userRoutes)
   app.use('/api/suppliers', supplierRoutes)
+  app.use('/api/categories', categoryRoutes);
+  app.use('/api/products', productRoutes);
+  app.use('/api/cart', cartRoutes);
+  app.use('/api/rentals', rentalRoutes);
+  app.use('/api/orders', orderRoutes);
+  app.use('/api/admin', adminRoutes);
+  
+  
 
   app.use((_req, res) => {
     res.status(404).json({ error: 'API route not found.' })

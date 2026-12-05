@@ -12,6 +12,16 @@ import {
   requireVerifiedSupplier,
 } from '../middleware/authMiddleware.js'
 
+
+import { getMySupplierProducts } from '../controllers/productController.js';
+
+import {
+  getSupplierOrders,
+  getSupplierOrderById,
+  updateSupplierOrderStatus
+} from '../controllers/supplierOrderController.js';
+
+
 const router = Router()
 
 // Public sees verified active suppliers; admin sees full list incl. Pending Review
@@ -43,5 +53,39 @@ router.patch(
   requireRole(ROLES.ADMIN),
   updateSupplierVerification
 )
+
+
+router.get(
+  '/me/products',
+  requireAuth,
+  requireRole(ROLES.SUPPLIER),
+  requireVerifiedSupplier,
+  getMySupplierProducts
+);
+
+router.get(
+  '/me/orders',
+  requireAuth,
+  requireRole(ROLES.SUPPLIER),
+  requireVerifiedSupplier,
+  getSupplierOrders
+);
+
+router.get(
+  '/me/orders/:id',
+  requireAuth,
+  requireRole(ROLES.SUPPLIER),
+  requireVerifiedSupplier,
+  getSupplierOrderById
+);
+
+router.patch(
+  '/me/orders/:id/status',
+  requireAuth,
+  requireRole(ROLES.SUPPLIER),
+  requireVerifiedSupplier,
+  updateSupplierOrderStatus
+);
+
 
 export default router
