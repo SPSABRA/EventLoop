@@ -6,6 +6,7 @@ import {
   XCircle,
   CheckCircle2,
   Package,
+  AlertTriangle,
 } from 'lucide-react'
 import Button from '../ui/Button.jsx'
 import Select from '../ui/Select.jsx'
@@ -34,6 +35,16 @@ function getStepIndex(lifecycleStatus) {
 
 function RentalStatusTracker({ bookings, onCancelRequest }) {
   const [statusFilter, setStatusFilter] = useState('All')
+  const [cancelError, setCancelError] = useState('')
+
+  const handleCancel = (rentalId) => {
+    const res = onCancelRequest?.(rentalId)
+    if (res && !res.ok) {
+      setCancelError(res.error || 'Unable to cancel rental request.')
+    } else {
+      setCancelError('')
+    }
+  }
 
   const filtered = bookings.filter((b) =>
     statusFilter === 'All' ? true : b.requestStatus === statusFilter
@@ -68,6 +79,16 @@ function RentalStatusTracker({ bookings, onCancelRequest }) {
           />
         </div>
       </div>
+
+      {cancelError && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-start gap-2.5"
+        >
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <span className="font-medium">{cancelError}</span>
+        </div>
+      )}
 
       {filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200/90 p-10 text-center space-y-2">
@@ -177,7 +198,7 @@ function RentalStatusTracker({ bookings, onCancelRequest }) {
                         <span>{rental.supplierNote}</span>
                       </p>
                     )}
-                    {rental.refundedAmount > 0 && (
+                    {(rental.refundedAmount > 0 || rental.deductionAmount > 0) && (
                       <p className="text-emerald-700 font-medium">
                         Refunded: {formatLKR(rental.refundedAmount)}
                         {rental.deductionAmount > 0 &&
@@ -190,7 +211,7 @@ function RentalStatusTracker({ bookings, onCancelRequest }) {
                     <Button
                       variant="secondary"
                       size="sm"
-                      onClick={() => onCancelRequest(rental.id)}
+                      onClick={() => handleCancel(rental.id)}
                     >
                       <XCircle className="w-3.5 h-3.5 text-rose-600" />
                       <span>Cancel Request</span>

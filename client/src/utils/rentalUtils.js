@@ -260,7 +260,8 @@ export function calculateRentalQuote({
   quantity = 1,
 }) {
   const days = calculateRentalDays(startDate, endDate)
-  const qty = Math.max(1, Number(quantity) || 1)
+  const parsedQty = Number(quantity)
+  const qty = Number.isInteger(parsedQty) && parsedQty >= 1 ? parsedQty : 0
   const rentalSubtotal = days * Number(dailyRate) * qty
   const depositTotal = Number(depositPerUnit) * qty
   const totalDue = rentalSubtotal + depositTotal

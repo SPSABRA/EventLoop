@@ -10,6 +10,7 @@ import {
   calculateRentalQuote,
   getTodayDateString,
 } from '../utils/rentalUtils.js'
+import { getInventory } from './supplierService.js'
 
 const STORAGE_KEY = 'eventloop_rental_requests_v1'
 
@@ -39,12 +40,58 @@ function writeStoredRequests(requests) {
   return requests
 }
 
+function isRentalEligible(product) {
+  if (!product || typeof product !== 'object') return false
+  return Boolean(
+    product.rental ||
+      product.modes?.includes('rental') ||
+      String(product.transactionType || '').includes('Rental')
+  )
+}
+
+function normalizeRentalProduct(product) {
+  if (!product) return null
+  const id = product.id || product._id
+  if (!id) return null
+  const rental = product.rental && typeof product.rental === 'object' ? product.rental : {}
+  const dailyRate = Number(rental.dailyRate ?? product.dailyRate ?? product.rentalPrice ?? product.price ?? 0)
+  const totalStock = Math.max(1, Number(rental.totalStock ?? product.totalStock ?? 1))
+  const depositPerUnit = Math.max(0, Number(rental.depositPerUnit ?? product.depositPerUnit ?? 0))
+
+  return {
+    ...product,
+    id,
+    totalStock,
+    dailyRate,
+    depositPerUnit,
+    depositTerms:
+      rental.depositTerms ||
+      product.depositTerms ||
+      'Standard refundable equipment security deposit.',
+  }
+}
+
 export function getRentalProducts() {
-  return RENTAL_CATALOG
+  const inventoryItems = getInventory()
+    .filter((p) => p.active !== false && isRentalEligible(p))
+    .map(normalizeRentalProduct)
+    .filter(Boolean)
+
+  const mergedById = new Map()
+  for (const seedProduct of RENTAL_CATALOG) {
+    const normalized = normalizeRentalProduct(seedProduct)
+    if (normalized) mergedById.set(normalized.id, normalized)
+  }
+  for (const invProduct of inventoryItems) {
+    mergedById.set(invProduct.id, invProduct)
+  }
+  return Array.from(mergedById.values())
 }
 
 export function getRentalProductById(productId) {
-  return RENTAL_CATALOG.find((item) => item.id === productId) || null
+  if (!productId) return null
+  const match = getRentalProducts().find((item) => String(item.id) === String(productId))
+  return match || null
 }
 
 /**
@@ -66,7 +113,11 @@ export function resetDemoRentals() {
  * Replace with `apiClient.post('/rentals', payload)` when M07 backend is ready.
  */
 export function submitRentalRequest(payload) {
-  const product = getRentalProductById(payload.productId)
+  const product =
+    getRentalProductById(payload.productId) ||
+    (payload.product && isRentalEligible(payload.product)
+      ? normalizeRentalProduct(payload.product)
+      : null)
   if (!product) {
     return { ok: false, error: 'Please select a valid rental product.' }
   }

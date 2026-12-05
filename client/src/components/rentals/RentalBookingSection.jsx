@@ -42,12 +42,14 @@ function RentalBookingSection({
   const [notes, setNotes] = useState('')
   const [feedback, setFeedback] = useState(null)
 
+  const parsedQuantity = quantity === '' ? 0 : Number(quantity)
+
   const availability = checkRentalAvailability({
     product: activeProduct,
     bookings,
     startDate,
     endDate,
-    requestedQuantity: Number(quantity) || 1,
+    requestedQuantity: parsedQuantity,
   })
 
   const quote = calculateRentalQuote({
@@ -55,7 +57,7 @@ function RentalBookingSection({
     depositPerUnit: activeProduct?.depositPerUnit || 0,
     startDate,
     endDate,
-    quantity: Number(quantity) || 1,
+    quantity: parsedQuantity,
   })
 
   const confirmedWindows = activeProduct
@@ -76,7 +78,7 @@ function RentalBookingSection({
       productId: activeProduct.id,
       startDate,
       endDate,
-      quantity: Number(quantity) || 1,
+      quantity: parsedQuantity,
       customerName,
       customerPhone,
       eventType,

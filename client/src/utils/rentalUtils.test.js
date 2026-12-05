@@ -159,4 +159,16 @@ test('calculateRentalQuote computes days, subtotal, deposit, and total due', () 
   assert.equal(quote.rentalSubtotal, 39000)
   assert.equal(quote.depositTotal, 20000)
   assert.equal(quote.totalDue, 59000)
+
+  const zeroQty = calculateRentalQuote({
+    dailyRate: 6500,
+    depositPerUnit: 10000,
+    startDate: '2026-12-10',
+    endDate: '2026-12-12',
+    quantity: 0,
+  })
+  assert.equal(zeroQty.quantity, 0)
+  assert.equal(zeroQty.rentalSubtotal, 0)
+  assert.equal(zeroQty.depositTotal, 0)
+  assert.equal(zeroQty.totalDue, 0)
 })

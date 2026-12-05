@@ -34,6 +34,7 @@ function SupplierRentalManager({
 }) {
   const [statusFilter, setStatusFilter] = useState('All')
   const [supplierNotes, setSupplierNotes] = useState({})
+  const [refundNotes, setRefundNotes] = useState({})
   const [deductions, setDeductions] = useState({})
   const [actionAlert, setActionAlert] = useState(null)
 
@@ -151,6 +152,7 @@ function SupplierRentalManager({
             : { available: true }
 
           const noteValue = supplierNotes[rental.id] ?? ''
+          const refundNoteValue = refundNotes[rental.id] ?? ''
           const deductionValue = deductions[rental.id] ?? '0'
 
           return (
@@ -338,9 +340,9 @@ function SupplierRentalManager({
                         id={`refund-note-${rental.id}`}
                         label="Inspection / Refund Note"
                         placeholder="e.g., Returned in good condition"
-                        value={noteValue}
+                        value={refundNoteValue}
                         onChange={(e) =>
-                          setSupplierNotes((prev) => ({
+                          setRefundNotes((prev) => ({
                             ...prev,
                             [rental.id]: e.target.value,
                           }))
@@ -356,7 +358,7 @@ function SupplierRentalManager({
                           runAction(() =>
                             onProcessRefund(rental.id, {
                               deductionAmount: Number(deductionValue) || 0,
-                              supplierNote: noteValue,
+                              supplierNote: refundNoteValue,
                             })
                           )
                         }
