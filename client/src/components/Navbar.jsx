@@ -12,6 +12,7 @@ import {
   Info,
   Store,
   Home as HomeIcon,
+  Layers,
   LogOut,
   User as UserIcon,
   ShieldCheck,
@@ -24,11 +25,12 @@ import { USER_ROLES } from '../services/authService.js'
 
 const NAV_ITEMS = [
   { label: 'Home', to: '/', icon: HomeIcon, end: true },
-  { label: 'Browse Products', to: '/marketplace', icon: ShoppingBag },
+  { label: 'Browse', to: '/marketplace', icon: ShoppingBag },
   { label: 'Categories', to: '/categories', icon: Grid },
   { label: 'Rentals', to: '/rentals', icon: Clock },
+  { label: 'Bundle Builder', to: '/bundle-builder', icon: Layers },
   { label: 'How It Works', to: '/how-it-works', icon: Info },
-  { label: 'For Suppliers', to: '/suppliers', icon: Store },
+  { label: 'Suppliers', to: '/suppliers', icon: Store },
 ]
 
 function getRoleNavItems(role) {

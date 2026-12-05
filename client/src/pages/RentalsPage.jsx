@@ -73,12 +73,12 @@ function RentalsPage() {
       <PageContainer className="space-y-8">
         <SectionHeading
           eyebrow="Equipment Rentals"
-          title="Event Equipment Rentals & Availability"
-          description="Check equipment availability across event dates, submit rental requests with deposit estimates, and track supplier approvals, collection, returns, and deposit refunds."
+          title="Rent Event Equipment"
+          description="Check equipment availability for your event dates, see rental fees and refundable deposits upfront, and track every request from approval to return."
           action={
-            <Button variant="secondary" size="sm" onClick={handleResetDemo}>
+            <Button variant="subtle" size="sm" onClick={handleResetDemo}>
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset Demo Data</span>
+              <span>Restore Sample Rentals</span>
             </Button>
           }
         />
@@ -107,6 +107,15 @@ function RentalsPage() {
               >
                 <Icon className="w-4 h-4" />
                 <span>{tab.label}</span>
+                {tab.id === 'status' && bookings.length > 0 && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
+                      isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-700'
+                    }`}
+                  >
+                    {bookings.length}
+                  </span>
+                )}
               </button>
             )
           })}

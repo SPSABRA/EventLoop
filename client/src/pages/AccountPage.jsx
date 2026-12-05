@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import PageContainer from '../components/ui/PageContainer.jsx'
 import SectionHeading from '../components/ui/SectionHeading.jsx'
+import Alert from '../components/ui/Alert.jsx'
 import Button from '../components/ui/Button.jsx'
 import Input from '../components/ui/Input.jsx'
 import Badge from '../components/ui/Badge.jsx'
@@ -209,14 +210,26 @@ function AccountPage() {
     )
   }
 
+  const firstName = String(customer.name || '').trim().split(/\s+/)[0] || 'there'
+  const pendingRentalCount = myRentals.filter((r) => r.requestStatus === 'Pending').length
+
   return (
     <section className="py-10 sm:py-14">
       <PageContainer className="space-y-8">
         <SectionHeading
-          eyebrow="Customer Account"
-          title="My Account"
-          description="Manage your profile, follow your orders and rental requests, and jump back into planning your next event."
+          eyebrow="Customer Dashboard"
+          title={`Welcome back, ${firstName}`}
+          description="View your profile, track your orders and rental requests, and jump right back into planning your event."
         />
+
+        {pendingRentalCount > 0 && (
+          <Alert variant="info" title={`You have ${pendingRentalCount} pending rental ${pendingRentalCount === 1 ? 'request' : 'requests'}`}>
+            Suppliers typically respond within 24 hours. You can check live status updates on the{' '}
+            <a href="/rentals" className="font-semibold underline">
+              Rentals page
+            </a>.
+          </Alert>
+        )}
 
         {/* Identity + profile card */}
         <div className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs overflow-hidden">
@@ -524,8 +537,8 @@ function AccountPage() {
           {orders.length === 0 ? (
             <EmptyState
               icon={Package}
-              title="No orders yet"
-              description="Once you place your first order it will appear here with live status tracking."
+              title="You don't have any orders yet"
+              description="Once you place your first order, it will appear here with live status tracking."
               action={
                 <Button to="/marketplace" variant="primary" size="md">
                   <ShoppingBag className="w-4 h-4" />

@@ -12,8 +12,8 @@ import {
   Truck,
   Users,
 } from 'lucide-react'
-import PageContainer from '../components/ui/PageContainer.jsx'
 import SectionHeading from '../components/ui/SectionHeading.jsx'
+import DashboardShell from '../components/ui/DashboardShell.jsx'
 import Button from '../components/ui/Button.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import StatCard from '../components/ui/StatCard.jsx'
@@ -213,42 +213,36 @@ function AdminDashboardPage() {
   const maxSupplierRevenue = Math.max(1, ...topSuppliers.map((s) => s.revenue))
 
   return (
-    <section className="py-10 sm:py-14">
-      <PageContainer className="space-y-8">
+    <DashboardShell
+      tabs={TABS.map((tab) => ({
+        ...tab,
+        badge:
+          tab.id === 'users'
+            ? stats.customers + stats.suppliers
+            : tab.id === 'suppliers'
+            ? stats.suppliers
+            : tab.id === 'orders'
+            ? stats.orders
+            : tab.id === 'rentals'
+            ? stats.rentals
+            : undefined,
+      }))}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      header={
         <SectionHeading
           eyebrow="Administrator"
           title="Platform Administration"
-          description="Monitor marketplace health, manage users and suppliers, oversee every order and rental request, and keep the EventLoop platform running smoothly."
+          description="Monitor marketplace health, manage users and suppliers, oversee every order and rental request, and keep EventLoop running smoothly."
         />
-
-        {/* Tabs */}
-        <div
-          role="tablist"
-          aria-label="Administrator dashboard views"
-          className="flex flex-wrap items-center gap-2 p-1.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs w-fit"
-        >
-          {TABS.map((tab) => {
-            const Icon = tab.icon
-            const isActive = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                  isActive
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{tab.label}</span>
-              </button>
-            )
-          })}
+      }
+      sidebarHeader={
+        <div className="space-y-0.5">
+          <p className="text-xs font-bold text-slate-900">Admin Console</p>
+          <p className="text-[11px] text-slate-500">EventLoop Operations</p>
         </div>
+      }
+    >
 
         {/* OVERVIEW */}
         {activeTab === 'overview' && (
@@ -526,8 +520,7 @@ function AdminDashboardPage() {
 
         {/* RENTALS */}
         {activeTab === 'rentals' && <AdminRentalsPanel rentals={rentals} />}
-      </PageContainer>
-    </section>
+    </DashboardShell>
   )
 }
 

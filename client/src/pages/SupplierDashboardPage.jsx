@@ -16,6 +16,8 @@ import {
 } from 'lucide-react'
 import PageContainer from '../components/ui/PageContainer.jsx'
 import SectionHeading from '../components/ui/SectionHeading.jsx'
+import DashboardShell from '../components/ui/DashboardShell.jsx'
+import Alert from '../components/ui/Alert.jsx'
 import Button from '../components/ui/Button.jsx'
 import Input from '../components/ui/Input.jsx'
 import Badge from '../components/ui/Badge.jsx'
@@ -222,102 +224,75 @@ function SupplierDashboardPage() {
   }
 
   return (
-    <section className="py-10 sm:py-14">
-      <PageContainer className="space-y-8">
-        <SectionHeading
-          eyebrow="Supplier Portal"
-          title="Supplier Dashboard"
-          description="Manage your listings, process customer orders, approve rental requests, and track deposits — all from one workspace."
-        />
+    <DashboardShell
+      tabs={TABS.map((tab) => ({
+        ...tab,
+        badge:
+          tab.id === 'rentals' && pendingRentals.length > 0
+            ? pendingRentals.length
+            : tab.id === 'orders' && ordersToProcess.length > 0
+            ? ordersToProcess.length
+            : undefined,
+      }))}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      header={
+        <div className="space-y-5">
+          <SectionHeading
+            eyebrow="Supplier Portal"
+            title={`Welcome back, ${supplier.name}`}
+            description="Manage your listings, process customer orders, review rental requests, and track refundable deposits from one workspace."
+          />
 
-        {/* Supplier header */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center gap-4">
-          <span className="w-14 h-14 rounded-2xl bg-violet-600 text-white flex items-center justify-center text-lg font-bold shrink-0">
-            {getNameInitials(supplier.name)}
-          </span>
-          <div className="flex-1 min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-slate-900">{supplier.name}</h2>
-              <Badge variant={supplier.status === 'Verified' ? 'emerald' : 'amber'} size="sm">
-                {supplier.status}
-              </Badge>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-              <StarRating
-                rating={supplier.rating || 0}
-                reviewCount={supplier.reviewCount}
-              />
-              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                <Timer className="w-3.5 h-3.5 text-violet-500" />
-                Replies {supplier.responseTime || 'within a day'}
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
-                <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
-                {supplier.fulfillRate || 90}% fulfilment rate
-              </span>
-            </div>
-            <p className="text-xs text-slate-500">
-              {supplier.ownerName} · {supplier.location} · Partner since{' '}
-              {formatDisplayDate(supplier.joinedDate)}
-            </p>
-          </div>
-        </div>
-
-        {supplier.status === 'Pending Review' && (
-          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200/90 flex items-start gap-3 text-xs text-amber-950 leading-relaxed">
-            <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold text-amber-900">
-                Account Verification Pending Review
-              </p>
-              <p className="mt-0.5">
-                Your supplier registration has been submitted and is awaiting
-                administrator approval. You can review and update your business
-                profile now; marketplace publishing activates once verified.
+          {/* Supplier header */}
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center gap-4">
+            <span className="w-14 h-14 rounded-2xl bg-violet-600 text-white flex items-center justify-center text-lg font-bold shrink-0">
+              {getNameInitials(supplier.name)}
+            </span>
+            <div className="flex-1 min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-bold text-slate-900">{supplier.name}</h2>
+                <Badge variant={supplier.status === 'Verified' ? 'emerald' : 'amber'} size="sm">
+                  {supplier.status}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                <StarRating
+                  rating={supplier.rating || 0}
+                  reviewCount={supplier.reviewCount}
+                />
+                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                  <Timer className="w-3.5 h-3.5 text-violet-500" />
+                  Replies {supplier.responseTime || 'within a day'}
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                  <TrendingUp className="w-3.5 h-3.5 text-emerald-500" />
+                  {supplier.fulfillRate || 90}% fulfilment rate
+                </span>
+              </div>
+              <p className="text-xs text-slate-500">
+                {supplier.ownerName} · {supplier.location} · Partner since{' '}
+                {formatDisplayDate(supplier.joinedDate)}
               </p>
             </div>
           </div>
-        )}
 
-        {/* Tabs */}
-        <div
-          role="tablist"
-          aria-label="Supplier dashboard views"
-          className="flex flex-wrap items-center gap-2 p-1.5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs w-fit"
-        >
-          {TABS.map((tab) => {
-            const Icon = tab.icon
-            const isActive = activeTab === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-colors cursor-pointer ${
-                  isActive
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
-                }`}
-              >
-                <Icon className="w-4 h-4" />
-                <span>{tab.label}</span>
-                {tab.id === 'rentals' && pendingRentals.length > 0 && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                      isActive
-                        ? 'bg-white text-indigo-700'
-                        : 'bg-amber-100 text-amber-800'
-                    }`}
-                  >
-                    {pendingRentals.length}
-                  </span>
-                )}
-              </button>
-            )
-          })}
+          {supplier.status === 'Pending Review' && (
+            <Alert variant="warning" title="Account Verification Pending Review">
+              Your supplier registration has been submitted and is awaiting administrator
+              approval. You can update your business profile now; public marketplace
+              listings activate once verified.
+            </Alert>
+          )}
         </div>
+      }
+      sidebarHeader={
+        <div className="space-y-0.5">
+          <p className="text-xs font-bold text-slate-900 truncate">{supplier.name}</p>
+          <p className="text-[11px] text-slate-500">Supplier Workspace</p>
+        </div>
+      }
+    >
 
         {/* OVERVIEW */}
         {activeTab === 'overview' && (
@@ -680,8 +655,7 @@ function SupplierDashboardPage() {
             )}
           </div>
         )}
-      </PageContainer>
-    </section>
+    </DashboardShell>
   )
 }
 
