@@ -41,7 +41,8 @@ When M07 exposes the REST endpoints below, `rentalService.js` functions will tra
 - `supplierId` (Ref -> User/Supplier; currently `supplierName` in local demo)
 - `eventType` (String)
 - `notes` (String, optional customer notes)
-- `supplierNote` (String, optional approval/rejection/inspection note)
+- `supplierNote` (String, optional approval/rejection note)
+- `refundNote` (String, optional inspection/deposit refund note)
 - `startDate` (`YYYY-MM-DD`, inclusive)
 - `endDate` (`YYYY-MM-DD`, inclusive, `endDate >= startDate`)
 - `days` (Number, inclusive day count)
@@ -189,7 +190,7 @@ When M07 exposes the REST endpoints below, `rentalService.js` functions will tra
 ```json
 {
   "deductionAmount": 0,
-  "supplierNote": "Returned in good condition. Full deposit refunded."
+  "refundNote": "Returned in good condition. Full deposit refunded."
 }
 ```
 - **Response (`200 OK`):** Updated rental object with calculated `refundedAmount`, `depositStatus` (`"Refunded"`, `"Partially Refunded"`, or `"Forfeited"`), and `lifecycleStatus: "Completed"`.

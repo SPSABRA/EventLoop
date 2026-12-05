@@ -278,6 +278,16 @@ export function calculateRentalQuote({
 }
 
 /**
+ * Checks whether the authenticated user owns a pending rental and can cancel it.
+ */
+export function canCustomerCancelRental(rental, user) {
+  if (!rental || rental.requestStatus !== REQUEST_STATUS.PENDING) return false
+  const userId = user?.id || user?._id
+  if (!userId || !rental.customerId) return false
+  return String(rental.customerId) === String(userId)
+}
+
+/**
  * Formats an LKR currency value consistently with the EventLoop marketplace.
  */
 export function formatLKR(amount) {

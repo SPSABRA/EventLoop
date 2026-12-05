@@ -227,6 +227,7 @@ export function submitRentalRequest(payload) {
     productId: product.id,
     productName: product.name,
     supplierName: product.supplierName,
+    customerId: payload.customerId || null,
     customerName,
     customerPhone,
     eventType: String(payload.eventType || 'General Event').trim(),
@@ -244,6 +245,7 @@ export function submitRentalRequest(payload) {
     depositStatus: DEPOSIT_STATUS.PENDING_HOLD,
     notes: String(payload.notes || '').trim(),
     supplierNote: '',
+    refundNote: '',
     idempotencyKey: payload.idempotencyKey || null,
     createdAt: getTodayDateString(),
   }
@@ -341,11 +343,23 @@ export function rejectRentalRequest(requestId, supplierNote = '') {
 /**
  * Cancels a pending customer rental request.
  */
-export function cancelRentalRequest(requestId) {
+export function cancelRentalRequest(requestId, actorCustomerId) {
   const requests = readStoredRequests()
   const target = requests.find((r) => r.id === requestId)
   if (!target) {
     return { ok: false, error: 'Rental request not found.' }
+  }
+  if (actorCustomerId !== undefined) {
+    if (
+      !actorCustomerId ||
+      !target.customerId ||
+      String(target.customerId) !== String(actorCustomerId)
+    ) {
+      return {
+        ok: false,
+        error: 'You can only cancel your own rental requests.',
+      }
+    }
   }
   if (target.requestStatus !== REQUEST_STATUS.PENDING) {
     return {
@@ -410,7 +424,7 @@ export function updateRentalCollectionLifecycle(requestId, nextLifecycle) {
  */
 export function processDepositRefund(
   requestId,
-  { deductionAmount = 0, supplierNote = '' } = {}
+  { deductionAmount = 0, refundNote, supplierNote = '' } = {}
 ) {
   const requests = readStoredRequests()
   const target = requests.find((r) => r.id === requestId)
@@ -445,6 +459,8 @@ export function processDepositRefund(
       ? `Full deposit (LKR ${refundedAmount.toLocaleString()}) refunded.`
       : `LKR ${deduction.toLocaleString()} deducted; LKR ${refundedAmount.toLocaleString()} refunded.`
 
+  const resolvedRefundNote = String(refundNote ?? supplierNote ?? '').trim() || defaultNote
+
   const updated = requests.map((r) =>
     r.id === requestId
       ? {
@@ -453,7 +469,7 @@ export function processDepositRefund(
           refundedAmount,
           depositStatus,
           lifecycleStatus: LIFECYCLE_STATUS.COMPLETED,
-          supplierNote: supplierNote.trim() || defaultNote,
+          refundNote: resolvedRefundNote,
         }
       : r
   )

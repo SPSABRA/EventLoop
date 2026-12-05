@@ -6,6 +6,7 @@ import {
   getRentalProductById,
   submitRentalRequest,
   approveRentalRequest,
+  cancelRentalRequest,
   updateRentalCollectionLifecycle,
   processDepositRefund,
   resetDemoRentals,
@@ -79,7 +80,10 @@ test('rentalService resolves and approves dynamic supplier inventory listings (M
     assert.equal(submitted.data.rentalSubtotal, 48000)
     assert.equal(submitted.data.depositAmount, 36000)
 
-    const approved = approveRentalRequest(submitted.data.id)
+    const approved = approveRentalRequest(
+      submitted.data.id,
+      'Confirmed for pickup at 9 AM.'
+    )
     assert.equal(approved.ok, true)
 
     // Lifecycle through 100% deposit forfeiture
@@ -97,13 +101,15 @@ test('rentalService resolves and approves dynamic supplier inventory listings (M
 
     const forfeited = processDepositRefund(submitted.data.id, {
       deductionAmount: 36000,
-      supplierNote: 'Full damage deduction applied.',
+      refundNote: 'Full damage deduction applied.',
     })
     assert.equal(forfeited.ok, true)
     const updated = forfeited.requests.find((r) => r.id === submitted.data.id)
     assert.equal(updated.refundedAmount, 0)
     assert.equal(updated.deductionAmount, 36000)
     assert.equal(updated.depositStatus, DEPOSIT_STATUS.FORFEITED)
+    assert.equal(updated.supplierNote, 'Confirmed for pickup at 9 AM.')
+    assert.equal(updated.refundNote, 'Full damage deduction applied.')
   } finally {
     restore()
   }
@@ -172,4 +178,35 @@ test('fetchWithRetry retries transient errors and fails fast on 4xx client error
     /Conflict/
   )
   assert.equal(conflictCalls, 1)
+})
+
+test('cancelRentalRequest enforces customer ownership when actorCustomerId is passed', () => {
+  const restore = installLocalStorageMock()
+  try {
+    resetDemoRentals()
+    const today = getTodayDateString()
+    const created = submitRentalRequest({
+      productId: 'prd-103',
+      startDate: addDaysToDateString(today, 12),
+      endDate: addDaysToDateString(today, 13),
+      quantity: 1,
+      customerId: 'cust-101',
+      customerName: 'Nazmi',
+      customerPhone: '+94 77 111 2222',
+      eventType: 'Wedding',
+    })
+    assert.equal(created.ok, true)
+    assert.equal(created.data.customerId, 'cust-101')
+
+    const wrongOwner = cancelRentalRequest(created.data.id, 'cust-999')
+    assert.equal(wrongOwner.ok, false)
+
+    const unauthenticated = cancelRentalRequest(created.data.id, '')
+    assert.equal(unauthenticated.ok, false)
+
+    const rightOwner = cancelRentalRequest(created.data.id, 'cust-101')
+    assert.equal(rightOwner.ok, true)
+  } finally {
+    restore()
+  }
 })
