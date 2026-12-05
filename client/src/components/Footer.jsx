@@ -186,12 +186,12 @@ function Footer() {
         <div className="mt-12 pt-8 border-t border-slate-800/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
           <p>
             © {new Date().getFullYear()} EventLoop — Event Essentials
-            Marketplace. Shared Frontend Foundation.
+            Marketplace.
           </p>
           <div className="flex items-center gap-5">
             <span className="inline-flex items-center gap-1.5 text-slate-400">
               <Layers className="w-3.5 h-3.5 text-indigo-400" />
-              <span>Purchase & Rental Equipment Architecture</span>
+              <span>Buy & Rent Event Equipment</span>
             </span>
           </div>
         </div>
