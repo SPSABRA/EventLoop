@@ -3,13 +3,15 @@ import assert from 'node:assert/strict'
 import {
   getSupportedEventTypes,
   getActiveCatalog,
+  getCatalogSource,
   getBundleRecommendations,
   getMultiTierBundleRecommendations,
   setCustomCatalog,
   resetCatalogToDefault,
+  loadCatalogFromM04,
   BUNDLE_TIERS,
 } from './bundleService.js'
-import { BUDGET_STATUS } from '../data/bundleRulesData.js'
+import { BUDGET_STATUS, TEMPORARY_MOCK_BUNDLE_PRODUCTS } from '../data/bundleRulesData.js'
 
 test('getSupportedEventTypes returns 4 supported event types with details', () => {
   const types = getSupportedEventTypes()
@@ -175,4 +177,95 @@ test('setCustomCatalog adapts actual M04 product shapes and resetCatalogToDefaul
   resetCatalogToDefault()
   assert.ok(getActiveCatalog().length >= 10)
   assert.ok(getActiveCatalog().every((p) => p.isTemporaryMock === true))
+  assert.equal(getCatalogSource(), 'mock')
+})
+
+test('loadCatalogFromM04 switches to live M04 products only when source is api and products are non-empty', async () => {
+  try {
+    const apiProducts = [
+      {
+        _id: 'm04-live-sound',
+        name: 'Live Concert PA Rig',
+        category: { name: 'Sound Systems & Audio', slug: 'sound-systems' },
+        supplier: { businessName: 'Acoustic Arena Rentals', location: 'Nugegoda' },
+        modes: ['rental'],
+        rentalPrice: null,
+        rental: { dailyRate: 22000, totalStock: 2 },
+        bundleMeta: { audioTier: 'heavy' },
+      },
+      {
+        _id: 'm04-live-light',
+        name: 'Stage Concert Wash Rig',
+        category: { name: 'Lighting Equipment', slug: 'lighting-equipment' },
+        supplier: { businessName: 'Lumina Stage Systems', location: 'Kandy' },
+        modes: ['rental'],
+        rental: { dailyRate: 12000, totalStock: 3 },
+        bundleMeta: { lightingTier: 'stage_concert' },
+      },
+    ]
+
+    const result = await loadCatalogFromM04({
+      fetchCatalogue: async () => ({ source: 'api', products: apiProducts }),
+    })
+
+    assert.equal(result.source, 'api')
+    assert.equal(result.usedFallback, false)
+    assert.equal(result.count, 2)
+    assert.equal(getCatalogSource(), 'api')
+    assert.equal(getActiveCatalog().length, 2)
+    assert.equal(getActiveCatalog()[0].audioTier, 'heavy')
+    assert.equal(getActiveCatalog()[1].lightingTier, 'stage_concert')
+
+    const bundle = getBundleRecommendations({
+      eventType: 'Corporate Event',
+      guestCount: 300,
+      budget: 200000,
+      tier: BUNDLE_TIERS.PREMIUM,
+    })
+    assert.equal(bundle.valid, true)
+    assert.equal(bundle.items.length, 2)
+    assert.equal(bundle.items[0].productId, 'm04-live-sound')
+    assert.equal(bundle.items[0].isTemporaryMock, false)
+  } finally {
+    resetCatalogToDefault()
+  }
+})
+
+test('loadCatalogFromM04 preserves TEMPORARY_MOCK_BUNDLE_PRODUCTS fallback on demo, empty, or error responses', async () => {
+  try {
+    // 1. M04 returns demo source
+    const demoRes = await loadCatalogFromM04({
+      fetchCatalogue: async () => ({
+        source: 'demo',
+        products: [{ id: 'demo-1', name: 'Demo Speaker', category: 'Sound Systems & Audio', price: 5000, transactionType: 'Rental' }],
+      }),
+    })
+    assert.equal(demoRes.source, 'mock')
+    assert.equal(demoRes.usedFallback, true)
+    assert.equal(getCatalogSource(), 'mock')
+    assert.equal(getActiveCatalog().length, TEMPORARY_MOCK_BUNDLE_PRODUCTS.length)
+    assert.ok(getActiveCatalog().every((p) => p.isTemporaryMock === true))
+
+    // 2. M04 returns api source with empty products
+    const emptyRes = await loadCatalogFromM04({
+      fetchCatalogue: async () => ({ source: 'api', products: [] }),
+    })
+    assert.equal(emptyRes.source, 'mock')
+    assert.equal(emptyRes.usedFallback, true)
+    assert.equal(getCatalogSource(), 'mock')
+    assert.equal(getActiveCatalog().length, TEMPORARY_MOCK_BUNDLE_PRODUCTS.length)
+
+    // 3. M04 loader throws an error
+    const errRes = await loadCatalogFromM04({
+      fetchCatalogue: async () => {
+        throw new Error('Network unavailable')
+      },
+    })
+    assert.equal(errRes.source, 'mock')
+    assert.equal(errRes.usedFallback, true)
+    assert.equal(getCatalogSource(), 'mock')
+    assert.equal(getActiveCatalog().length, TEMPORARY_MOCK_BUNDLE_PRODUCTS.length)
+  } finally {
+    resetCatalogToDefault()
+  }
 })

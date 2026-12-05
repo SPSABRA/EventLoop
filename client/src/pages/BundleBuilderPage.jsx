@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Sparkles,
   ShieldCheck,
@@ -12,6 +12,8 @@ import BundleCostSummary from '../components/bundle/BundleCostSummary.jsx'
 import BundleEmptyState from '../components/bundle/BundleEmptyState.jsx'
 import {
   getMultiTierBundleRecommendations,
+  loadCatalogFromM04,
+  getCatalogSource,
   saveBundleDraft,
   getSavedBundleDraft,
   clearBundleDraft,
@@ -27,6 +29,7 @@ function getInitialBundleState() {
         criteria: saved.criteria,
         bundleData: res,
         activeTier: saved.tier || res.defaultTier || BUNDLE_TIERS.ESSENTIAL,
+        hasSavedTier: Boolean(saved.tier),
       }
     }
   }
@@ -41,6 +44,7 @@ function getInitialBundleState() {
     criteria: defaultCriteria,
     bundleData: res.valid ? res : null,
     activeTier: res.valid ? res.defaultTier : BUNDLE_TIERS.ESSENTIAL,
+    hasSavedTier: false,
   }
 }
 
@@ -54,6 +58,42 @@ function BundleBuilderPage() {
   const [hasGenerated, setHasGenerated] = useState(Boolean(initialState.bundleData))
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
+  const [catalogSource, setCatalogSource] = useState(getCatalogSource)
+
+  const hasGeneratedRef = useRef(Boolean(initialState.bundleData))
+  const generatedCriteriaRef = useRef(
+    initialState.bundleData ? initialState.criteria : null
+  )
+  const hasUserSelectedTierRef = useRef(initialState.hasSavedTier)
+
+  useEffect(() => {
+    let isMounted = true
+
+    loadCatalogFromM04().then((loadResult) => {
+      if (!isMounted) return
+      setCatalogSource(loadResult.source)
+
+      if (
+        loadResult.source === 'api' &&
+        hasGeneratedRef.current &&
+        generatedCriteriaRef.current
+      ) {
+        const refreshed = getMultiTierBundleRecommendations(
+          generatedCriteriaRef.current
+        )
+        if (refreshed.valid) {
+          setBundleData(refreshed)
+          if (!hasUserSelectedTierRef.current) {
+            setActiveTier(refreshed.defaultTier)
+          }
+        }
+      }
+    })
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   const handleInputChange = (field, value) => {
     setCriteria((prev) => ({
@@ -88,6 +128,9 @@ function BundleBuilderPage() {
     setActiveTier(result.defaultTier)
     setHasGenerated(true)
     setIsGenerating(false)
+    hasGeneratedRef.current = true
+    generatedCriteriaRef.current = result.criteria
+    hasUserSelectedTierRef.current = false
   }
 
   const handleQuickFill = (eventType, guestCount, budget) => {
@@ -99,6 +142,9 @@ function BundleBuilderPage() {
       setBundleData(result)
       setActiveTier(result.defaultTier)
       setHasGenerated(true)
+      hasGeneratedRef.current = true
+      generatedCriteriaRef.current = result.criteria
+      hasUserSelectedTierRef.current = false
     }
   }
 
@@ -114,7 +160,15 @@ function BundleBuilderPage() {
     setActiveTier(BUNDLE_TIERS.ESSENTIAL)
     setHasGenerated(false)
     setSaveSuccess(false)
+    hasGeneratedRef.current = false
+    generatedCriteriaRef.current = null
+    hasUserSelectedTierRef.current = false
     clearBundleDraft()
+  }
+
+  const handleTierChange = (tier) => {
+    hasUserSelectedTierRef.current = true
+    setActiveTier(tier)
   }
 
   const handleSaveDraft = () => {
@@ -150,7 +204,11 @@ function BundleBuilderPage() {
 
             <Badge variant="slate" size="md">
               <ShieldCheck className="w-3.5 h-3.5 text-indigo-600" />
-              <span>EventLoop E-Commerce Foundation</span>
+              <span>
+                {catalogSource === 'api'
+                  ? 'Live M04 Product Catalogue'
+                  : 'EventLoop E-Commerce Foundation'}
+              </span>
             </Badge>
           </div>
 
@@ -200,7 +258,7 @@ function BundleBuilderPage() {
                 <BundleRecommendations
                   bundle={activeBundle}
                   activeTier={activeTier}
-                  onTierChange={(tier) => setActiveTier(tier)}
+                  onTierChange={handleTierChange}
                 />
               </div>
 

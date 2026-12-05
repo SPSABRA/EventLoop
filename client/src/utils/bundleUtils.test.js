@@ -488,3 +488,96 @@ test('adaptCatalogueProduct preserves temporary mock products intact and skips i
   )
   assert.equal(bundleWithUnpriced.items.length, 0)
 })
+
+test('adaptCatalogueProduct extracts nested bundleMeta fields and falls back to rental.dailyRate', () => {
+  const nestedMetaProduct = adaptCatalogueProduct({
+    _id: 'm04-meta-1',
+    name: 'Concert Line Array Rig',
+    category: { name: 'Sound Systems & Audio', slug: 'sound-systems' },
+    modes: ['rental'],
+    rentalPrice: null,
+    rental: { dailyRate: 22000, totalStock: 1 },
+    bundleMeta: {
+      audioTier: 'heavy',
+      lightingTier: 'stage_concert',
+      scalesWith: 'guests',
+    },
+  })
+
+  assert.equal(nestedMetaProduct.rentalPrice, 22000)
+  assert.equal(nestedMetaProduct.audioTier, 'heavy')
+  assert.equal(nestedMetaProduct.lightingTier, 'stage_concert')
+  assert.equal(nestedMetaProduct.scalesWith, 'guests')
+
+  // Top-level overrides take precedence when present
+  const overridden = adaptCatalogueProduct({
+    id: 'm04-meta-2',
+    name: 'Compact PA System',
+    category: 'Sound Systems & Audio',
+    modes: ['rental'],
+    rentalPrice: 7000,
+    audioTier: 'compact',
+    bundleMeta: { audioTier: 'heavy' },
+  })
+  assert.equal(overridden.audioTier, 'compact')
+})
+
+test('generateBundleRecommendations excludes inactive products and prefers single-unit seating over packs', () => {
+  const catalogWithInactiveAndPacks = [
+    {
+      id: 'inactive-sound',
+      name: 'Disabled Sound System',
+      category: 'Sound Systems & Audio',
+      modes: ['rental'],
+      rentalPrice: 5000,
+      allowedEventTypes: [EVENT_TYPES.WEDDING],
+      active: false,
+      bundleMeta: { audioTier: 'standard' },
+    },
+    {
+      id: 'active-sound',
+      name: 'Active Standard PA System',
+      category: 'Sound Systems & Audio',
+      modes: ['rental'],
+      rentalPrice: 9000,
+      allowedEventTypes: [EVENT_TYPES.WEDDING],
+      active: true,
+      bundleMeta: { audioTier: 'standard' },
+    },
+    {
+      id: 'pack-chairs',
+      name: 'Chiavari Banquet Chairs (Batch of 50)',
+      category: 'Chairs & Event Furniture',
+      modes: ['rental'],
+      rentalPrice: 15000,
+      allowedEventTypes: [EVENT_TYPES.WEDDING],
+      bundleMeta: { scalesWith: 'guests' },
+    },
+    {
+      id: 'single-chair',
+      name: 'Chiavari Banquet Chair (Single)',
+      category: 'Chairs & Event Furniture',
+      modes: ['rental'],
+      rentalPrice: 300,
+      allowedEventTypes: [EVENT_TYPES.WEDDING],
+      bundleMeta: { scalesWith: 'guests' },
+    },
+  ]
+
+  const bundle = generateBundleRecommendations(
+    {
+      eventType: EVENT_TYPES.WEDDING,
+      guestCount: 100,
+      budget: 200000,
+      tier: BUNDLE_TIERS.STANDARD,
+    },
+    catalogWithInactiveAndPacks
+  )
+
+  assert.equal(bundle.valid, true)
+  const itemIds = bundle.items.map((item) => item.productId)
+  assert.ok(!itemIds.includes('inactive-sound'))
+  assert.ok(itemIds.includes('active-sound'))
+  assert.ok(itemIds.includes('single-chair'))
+  assert.ok(!itemIds.includes('pack-chairs'))
+})

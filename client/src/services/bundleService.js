@@ -37,15 +37,19 @@ const BUNDLE_STORAGE_KEY = 'eventloop_bundle_draft_v1'
 
 // In-memory catalog reference (defaults to temporary mock data)
 let activeCatalog = [...TEMPORARY_MOCK_BUNDLE_PRODUCTS]
+let catalogSource = 'mock'
+let pendingM04Load = null
 
 /**
  * Allows external injection of an updated product catalog (e.g., from M04).
  * Safely adapts raw or normalized M04 products into M06 bundle format.
  * @param {Array<object>} newCatalog
+ * @param {'custom'|'api'|'mock'} [source='custom']
  */
-export function setCustomCatalog(newCatalog) {
+export function setCustomCatalog(newCatalog, source = 'custom') {
   if (Array.isArray(newCatalog)) {
     activeCatalog = adaptCatalogueProducts(newCatalog)
+    catalogSource = source
   }
 }
 
@@ -54,6 +58,7 @@ export function setCustomCatalog(newCatalog) {
  */
 export function resetCatalogToDefault() {
   activeCatalog = [...TEMPORARY_MOCK_BUNDLE_PRODUCTS]
+  catalogSource = 'mock'
 }
 
 /**
@@ -61,6 +66,76 @@ export function resetCatalogToDefault() {
  */
 export function getActiveCatalog() {
   return activeCatalog
+}
+
+/**
+ * Returns the source of the currently active catalog ('mock' | 'api' | 'custom').
+ */
+export function getCatalogSource() {
+  return catalogSource
+}
+
+/**
+ * Asynchronously loads live M04 catalogue products through catalogueService.js.
+ * Switches activeCatalog to M04 products ONLY when source === 'api' and valid
+ * products are returned. Preserves/restores TEMPORARY_MOCK_BUNDLE_PRODUCTS
+ * when M04 returns demo data, an empty list, or errors.
+ *
+ * @param {object} [options]
+ * @param {Function} [options.fetchCatalogue] - Optional loader override for testing
+ * @returns {Promise<{ source: 'api'|'mock', usedFallback: boolean, count: number }>}
+ */
+export async function loadCatalogFromM04({ fetchCatalogue } = {}) {
+  const runLoad = async () => {
+    try {
+      const loader =
+        typeof fetchCatalogue === 'function'
+          ? fetchCatalogue
+          : (await import('./catalogueService.js')).getCatalogue
+
+      const result = await loader()
+      const products = Array.isArray(result?.products) ? result.products : []
+
+      if (result?.source === 'api' && products.length > 0) {
+        const adapted = adaptCatalogueProducts(products)
+        if (adapted.length > 0) {
+          activeCatalog = adapted
+          catalogSource = 'api'
+          return {
+            source: 'api',
+            usedFallback: false,
+            count: activeCatalog.length,
+          }
+        }
+      }
+
+      resetCatalogToDefault()
+      return {
+        source: 'mock',
+        usedFallback: true,
+        count: activeCatalog.length,
+      }
+    } catch {
+      resetCatalogToDefault()
+      return {
+        source: 'mock',
+        usedFallback: true,
+        count: activeCatalog.length,
+      }
+    }
+  }
+
+  if (typeof fetchCatalogue === 'function') {
+    return runLoad()
+  }
+
+  if (!pendingM04Load) {
+    pendingM04Load = runLoad().finally(() => {
+      pendingM04Load = null
+    })
+  }
+
+  return pendingM04Load
 }
 
 /**
