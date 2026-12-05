@@ -31,15 +31,29 @@ const NAV_ITEMS = [
   { label: 'For Suppliers', to: '/suppliers', icon: Store },
 ]
 
+function getRoleNavItems(role) {
+  if (role === USER_ROLES.CUSTOMER) {
+    return [{ label: 'My Orders', to: '/orders', icon: ShoppingBag }]
+  }
+  return []
+}
+
 function getDashboardLink(role) {
   if (role === USER_ROLES.SUPPLIER) {
     return { to: '/suppliers', label: 'Supplier Portal', icon: Store }
   }
   if (role === USER_ROLES.ADMIN) {
-    return { to: '/admin', label: 'Admin Panel', icon: ShieldCheck }
+    return { to: '/admin', label: 'Admin Dashboard', icon: ShieldCheck }
   }
   return { to: '/account', label: 'My Account', icon: UserIcon }
 }
+
+const desktopNavLinkClass = ({ isActive }) =>
+  `px-2 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+    isActive
+      ? 'text-indigo-600 bg-indigo-50/90 font-semibold'
+      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+  }`
 
 function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -64,6 +78,7 @@ function Navbar() {
     navigate('/login')
   }
 
+  const roleNavItems = isAuthenticated ? getRoleNavItems(role) : []
   const dashboard = getDashboardLink(role)
   const DashboardIcon = dashboard.icon
   const firstName = String(user?.name || '').trim().split(/\s+/)[0] || 'Account'
@@ -94,20 +109,23 @@ function Navbar() {
           {/* Desktop Navigation */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden lg:flex items-center gap-1"
+            className="hidden xl:flex items-center gap-0.5"
           >
             {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.end}
-                className={({ isActive }) =>
-                  `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'text-indigo-600 bg-indigo-50/90 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
-                  }`
-                }
+                className={desktopNavLinkClass}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+            {roleNavItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={desktopNavLinkClass}
               >
                 {item.label}
               </NavLink>
@@ -115,7 +133,7 @@ function Navbar() {
           </nav>
 
           {/* Desktop Cart & Auth */}
-          <div className="hidden lg:flex items-center gap-2">
+          <div className="hidden xl:flex items-center gap-2.5">
             <NavLink
               to="/cart"
               aria-label={`Shopping cart with ${cartCount} item(s)`}
@@ -140,21 +158,21 @@ function Navbar() {
                 <NavLink
                   to={dashboard.to}
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    `inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
                       isActive
                         ? 'text-indigo-600 bg-indigo-50 font-semibold'
                         : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
                     }`
                   }
                 >
-                  <DashboardIcon className="w-4 h-4" />
+                  <DashboardIcon className="w-4 h-4 shrink-0" />
                   <span>{dashboard.label}</span>
                 </NavLink>
 
                 <NavLink
                   to="/profile"
                   className={({ isActive }) =>
-                    `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
                       isActive
                         ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
                         : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -182,7 +200,7 @@ function Navbar() {
                 <NavLink
                   to="/login"
                   className={({ isActive }) =>
-                    `px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
+                    `px-3.5 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
                       isActive
                         ? 'text-indigo-600 bg-indigo-50'
                         : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
@@ -201,7 +219,7 @@ function Navbar() {
           </div>
 
           {/* Mobile Menu Toggle */}
-          <div className="flex items-center lg:hidden">
+          <div className="flex items-center xl:hidden">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -226,10 +244,10 @@ function Navbar() {
       {mobileMenuOpen && (
         <div
           id="mobile-navigation-drawer"
-          className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 shadow-lg"
+          className="xl:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 shadow-lg"
         >
           <nav aria-label="Mobile Navigation" className="flex flex-col space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {[...NAV_ITEMS, ...roleNavItems].map((item) => {
               const Icon = item.icon
               return (
                 <NavLink

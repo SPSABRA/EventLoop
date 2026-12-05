@@ -9,6 +9,7 @@ import {
   resetCatalogToDefault,
   BUNDLE_TIERS,
 } from './bundleService.js'
+import { BUDGET_STATUS } from '../data/bundleRulesData.js'
 
 test('getSupportedEventTypes returns 4 supported event types with details', () => {
   const types = getSupportedEventTypes()
@@ -49,7 +50,7 @@ test('getBundleRecommendations handles valid and invalid criteria', () => {
   assert.ok(valid.budgetStatus.status)
 })
 
-test('getMultiTierBundleRecommendations generates all three tiers simultaneously', () => {
+test('getMultiTierBundleRecommendations generates all three tiers and selects highest fitting tier', () => {
   const res = getMultiTierBundleRecommendations({
     eventType: 'Corporate Event',
     guestCount: 120,
@@ -60,37 +61,118 @@ test('getMultiTierBundleRecommendations generates all three tiers simultaneously
   assert.ok(res.tiers[BUNDLE_TIERS.ESSENTIAL])
   assert.ok(res.tiers[BUNDLE_TIERS.STANDARD])
   assert.ok(res.tiers[BUNDLE_TIERS.PREMIUM])
-  assert.equal(res.defaultTier, BUNDLE_TIERS.STANDARD)
+  // At 250,000 LKR all tiers fit; Premium is 146,000 <= 250,000
+  assert.equal(res.defaultTier, BUNDLE_TIERS.PREMIUM)
+  assert.equal(
+    res.tiers[res.defaultTier].budgetStatus.status,
+    BUDGET_STATUS.WITHIN_BUDGET
+  )
 
-  // Check essential vs standard vs premium item counts or costs
   assert.ok(res.tiers[BUNDLE_TIERS.ESSENTIAL].totals.totalPackageCost > 0)
   assert.ok(res.tiers[BUNDLE_TIERS.STANDARD].totals.totalPackageCost > 0)
   assert.ok(res.tiers[BUNDLE_TIERS.PREMIUM].totals.totalPackageCost > 0)
 })
 
-test('setCustomCatalog and resetCatalogToDefault allow M04 catalog injection', () => {
-  const customCatalog = [
+test('getMultiTierBundleRecommendations selects Standard when Premium exceeds budget', () => {
+  // Corporate 120 guests: Essential ~74,350, Standard ~122,500, Premium ~146,000
+  const res = getMultiTierBundleRecommendations({
+    eventType: 'Corporate Event',
+    guestCount: 120,
+    budget: 130000,
+  })
+
+  assert.equal(res.valid, true)
+  assert.equal(res.defaultTier, BUNDLE_TIERS.STANDARD)
+  assert.equal(
+    res.tiers[BUNDLE_TIERS.STANDARD].budgetStatus.status,
+    BUDGET_STATUS.NEAR_LIMIT
+  )
+  assert.equal(
+    res.tiers[BUNDLE_TIERS.PREMIUM].budgetStatus.status,
+    BUDGET_STATUS.EXCEEDS_BUDGET
+  )
+})
+
+test('getMultiTierBundleRecommendations selects Essential when only Essential fits budget', () => {
+  const res = getMultiTierBundleRecommendations({
+    eventType: 'Corporate Event',
+    guestCount: 120,
+    budget: 80000,
+  })
+
+  assert.equal(res.valid, true)
+  assert.equal(res.defaultTier, BUNDLE_TIERS.ESSENTIAL)
+  assert.equal(
+    res.tiers[BUNDLE_TIERS.ESSENTIAL].budgetStatus.status,
+    BUDGET_STATUS.NEAR_LIMIT
+  )
+  assert.equal(
+    res.tiers[BUNDLE_TIERS.STANDARD].budgetStatus.status,
+    BUDGET_STATUS.EXCEEDS_BUDGET
+  )
+})
+
+test('getMultiTierBundleRecommendations falls back to Essential when no tier fits budget', () => {
+  const res = getMultiTierBundleRecommendations({
+    eventType: 'Corporate Event',
+    guestCount: 120,
+    budget: 20000,
+  })
+
+  assert.equal(res.valid, true)
+  assert.equal(res.defaultTier, BUNDLE_TIERS.ESSENTIAL)
+  assert.equal(
+    res.tiers[BUNDLE_TIERS.ESSENTIAL].budgetStatus.status,
+    BUDGET_STATUS.EXCEEDS_BUDGET
+  )
+})
+
+test('setCustomCatalog adapts actual M04 product shapes and resetCatalogToDefault restores mock catalog', () => {
+  const m04NormalizedAndRawProducts = [
     {
-      id: 'custom-sound-01',
-      name: 'Custom Verified PA Rig',
-      category: 'Sound Systems & Audio',
-      defaultAcquisition: 'Rental',
-      rentalPrice: 10000,
-      purchasePrice: 200000,
-      allowedEventTypes: ['Corporate Event'],
+      _id: 'm04-sound-01',
+      name: 'JBL EON715 Active PA Sound System',
+      category: { _id: 'cat-6', name: 'Sound Systems & Audio', slug: 'sound-systems' },
+      supplier: { businessName: 'Apex Pro Audio Suppliers', location: 'Colombo 03' },
+      modes: ['rental'],
+      rental: { dailyRate: 8500, totalStock: 2 },
+      purchasePrice: null,
+      gallery: ['https://example.com/pa.jpg'],
+    },
+    {
+      id: 'm04-light-01',
+      name: 'Warm White Commercial Festoon String Lights',
+      category: 'Lighting Equipment',
+      categorySlug: 'lighting-equipment',
+      transactionType: 'Purchase',
+      modes: ['purchase'],
+      price: 24500,
+      purchasePrice: 24500,
+      rentalPrice: null,
+      supplierName: 'Lumina Event Supplies',
+      supplierLocation: 'Kandy',
     },
   ]
 
-  setCustomCatalog(customCatalog)
-  assert.equal(getActiveCatalog().length, 1)
+  setCustomCatalog(m04NormalizedAndRawProducts)
+  assert.equal(getActiveCatalog().length, 2)
 
   const res = getBundleRecommendations({
     eventType: 'Corporate Event',
     guestCount: 50,
     budget: 100000,
   })
-  assert.equal(res.items[0].name, 'Custom Verified PA Rig')
+  assert.equal(res.valid, true)
+  assert.equal(res.items.length, 2)
+  assert.equal(res.items[0].isTemporaryMock, false)
+  assert.equal(res.items[0].supplierName, 'Apex Pro Audio Suppliers')
+  assert.equal(res.items[0].acquisitionMode, 'Rental')
+  assert.equal(res.items[0].unitPrice, 8500)
+  // Lighting item is Purchase-only in M04: must fall back to Purchase at 24,500 (never LKR 0 Rental)
+  assert.equal(res.items[1].acquisitionMode, 'Purchase')
+  assert.equal(res.items[1].unitPrice, 24500)
 
   resetCatalogToDefault()
   assert.ok(getActiveCatalog().length >= 10)
+  assert.ok(getActiveCatalog().every((p) => p.isTemporaryMock === true))
 })

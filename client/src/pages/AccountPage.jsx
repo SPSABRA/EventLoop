@@ -60,8 +60,12 @@ function AccountPage() {
   }))
   const [expandedOrderId, setExpandedOrderId] = useState(null)
   const [orderActionError, setOrderActionError] = useState('')
+  const [refreshTick, setRefreshTick] = useState(0)
 
-  const orders = customer ? getOrdersForCustomer(customer.id) : []
+  const orders = useMemo(
+    () => (customer ? getOrdersForCustomer(customer.id) : []),
+    [customer, refreshTick]
+  )
 
   const myRentals = useMemo(
     () =>
@@ -125,6 +129,7 @@ function AccountPage() {
   const handleCancelOrder = (orderId, reason) => {
     const res = cancelOrder(orderId, reason || 'Cancelled by customer.')
     setOrderActionError(res.ok ? '' : res.error)
+    if (res.ok) setRefreshTick((tick) => tick + 1)
     return res
   }
 

@@ -6,6 +6,7 @@ import {
   Info,
   Clock,
   ShoppingBag,
+  Package,
 } from 'lucide-react'
 import Badge from '../ui/Badge.jsx'
 
@@ -19,12 +20,19 @@ function BundleItemCard({ item }) {
       {/* Top Banner & Product Image */}
       <div>
         <div className="relative aspect-16/10 w-full bg-slate-100 overflow-hidden">
-          <img
-            src={item.image}
-            alt={item.name}
-            loading="lazy"
-            className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
-          />
+          {item.image ? (
+            <img
+              src={item.image}
+              alt={item.name}
+              loading="lazy"
+              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500"
+            />
+          ) : (
+            <div className="w-full h-full flex flex-col items-center justify-center text-slate-400 gap-1.5">
+              <Package className="w-8 h-8 text-slate-300" />
+              <span className="text-[11px] font-medium">No image available</span>
+            </div>
+          )}
 
           {/* Badges Overlay */}
           <div className="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 flex-wrap">

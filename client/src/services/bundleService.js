@@ -29,6 +29,8 @@ import {
   calculateBundleTotal,
   calculateBudgetStatus,
   calculateRentalSavings,
+  adaptCatalogueProduct,
+  adaptCatalogueProducts,
 } from '../utils/bundleUtils.js'
 
 const BUNDLE_STORAGE_KEY = 'eventloop_bundle_draft_v1'
@@ -38,11 +40,12 @@ let activeCatalog = [...TEMPORARY_MOCK_BUNDLE_PRODUCTS]
 
 /**
  * Allows external injection of an updated product catalog (e.g., from M04).
+ * Safely adapts raw or normalized M04 products into M06 bundle format.
  * @param {Array<object>} newCatalog
  */
 export function setCustomCatalog(newCatalog) {
   if (Array.isArray(newCatalog)) {
-    activeCatalog = [...newCatalog]
+    activeCatalog = adaptCatalogueProducts(newCatalog)
   }
 }
 
@@ -108,34 +111,57 @@ export function getMultiTierBundleRecommendations(criteria = {}) {
       errors: validation.errors,
       criteria,
       tiers: null,
-      defaultTier: BUNDLE_TIERS.STANDARD,
+      defaultTier: BUNDLE_TIERS.ESSENTIAL,
     }
   }
 
+  const numericBudget = Number(budget)
+
   const essential = generateBundleRecommendations(
-    { eventType, guestCount, budget, tier: BUNDLE_TIERS.ESSENTIAL },
+    { eventType, guestCount, budget: numericBudget, tier: BUNDLE_TIERS.ESSENTIAL },
     activeCatalog,
     GUEST_SCALING_RULES
   )
 
   const standard = generateBundleRecommendations(
-    { eventType, guestCount, budget, tier: BUNDLE_TIERS.STANDARD },
+    { eventType, guestCount, budget: numericBudget, tier: BUNDLE_TIERS.STANDARD },
     activeCatalog,
     GUEST_SCALING_RULES
   )
 
   const premium = generateBundleRecommendations(
-    { eventType, guestCount, budget, tier: BUNDLE_TIERS.PREMIUM },
+    { eventType, guestCount, budget: numericBudget, tier: BUNDLE_TIERS.PREMIUM },
     activeCatalog,
     GUEST_SCALING_RULES
   )
+
+  // Budget-aware default tier selection:
+  // Automatically select the highest package tier whose total cost fits the budget.
+  // Fall back to Essential if no tier fits.
+  let defaultTier = BUNDLE_TIERS.ESSENTIAL
+  if (
+    premium.items.length > 0 &&
+    premium.totals.totalPackageCost <= numericBudget
+  ) {
+    defaultTier = BUNDLE_TIERS.PREMIUM
+  } else if (
+    standard.items.length > 0 &&
+    standard.totals.totalPackageCost <= numericBudget
+  ) {
+    defaultTier = BUNDLE_TIERS.STANDARD
+  } else if (
+    essential.items.length > 0 &&
+    essential.totals.totalPackageCost <= numericBudget
+  ) {
+    defaultTier = BUNDLE_TIERS.ESSENTIAL
+  }
 
   return {
     valid: true,
     criteria: {
       eventType,
       guestCount: Number(guestCount),
-      budget: Number(budget),
+      budget: numericBudget,
     },
     tiers: {
       [BUNDLE_TIERS.ESSENTIAL]: essential,
@@ -143,7 +169,7 @@ export function getMultiTierBundleRecommendations(criteria = {}) {
       [BUNDLE_TIERS.PREMIUM]: premium,
     },
     tierDetails: BUNDLE_TIER_DETAILS,
-    defaultTier: BUNDLE_TIERS.STANDARD,
+    defaultTier,
   }
 }
 
@@ -208,4 +234,6 @@ export {
   calculateBundleTotal,
   calculateBudgetStatus,
   calculateRentalSavings,
+  adaptCatalogueProduct,
+  adaptCatalogueProducts,
 }
