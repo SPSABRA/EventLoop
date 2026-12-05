@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   CalendarCheck,
@@ -16,6 +16,7 @@ import {
   submitRentalRequest,
   cancelRentalRequest,
   resetDemoRentals,
+  subscribeToRentalChanges,
 } from '../services/rentalService.js'
 
 const TABS = [
@@ -35,6 +36,12 @@ function RentalsPage() {
 
   const [activeTab, setActiveTab] = useState('book')
   const [bookings, setBookings] = useState(() => getRentalRequests())
+
+  useEffect(() => {
+    return subscribeToRentalChanges(() => {
+      setBookings(getRentalRequests())
+    })
+  }, [])
 
   const handleSelectProduct = (productId) => {
     setSearchParams({ item: productId }, { replace: true })

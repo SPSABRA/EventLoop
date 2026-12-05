@@ -5,7 +5,24 @@ This document summarizes the standalone Rental Management Module implemented on 
 
 Currently, persistence runs locally via `client/src/services/rentalService.js` (`localStorage` + `client/src/data/rentalMockData.js`) and is structured to swap to `apiClient` REST calls once the Express/MongoDB backend is ready.
 
-> **Integration Note:** The **Supplier Approval Desk** (`client/src/components/rentals/SupplierRentalManager.jsx`) is temporarily accessible as a tab on `/rentals` for testing. During integration with M03/M09, it should be mounted inside the protected `/suppliers` dashboard and removed from the customer `/rentals` page.
+> **Integration Note:** The **Supplier Approval Desk** (`client/src/components/rentals/SupplierRentalManager.jsx`) is now mounted inside the `/suppliers` dashboard (`SupplierDashboardPage.jsx`) and removed from the customer `/rentals` page.
+
+---
+
+## M05 Frontend ↔ M08 Mongoose Schema Field Mapping
+
+To align M05's local service (`client/src/services/rentalService.js`, currently synchronous `localStorage` + `supplierService.getInventory()`) with M08's MongoDB models (`server/src/models/Product.js` and `server/src/models/RentalRequest.js`) when M07 implements the Express routes:
+
+| M05 Frontend Field | M08 Mongoose Field | Notes |
+|---|---|---|
+| `product.totalStock`, `dailyRate`, `depositPerUnit`, `depositTerms` | `product.rental.{totalStock, dailyRate, depositPerUnit, depositTerms}` | `rentalService.js` normalizes both flat and nested `product.rental` shapes; M08 requires `modes` to include `'rental'`. |
+| `rental.id` (`RNT-YYYY-NNN`) | `rental.requestNumber` / `rental._id` | Human-readable `RNT-...` code maps to `requestNumber`; MongoDB document ID maps to `_id`. |
+| `rental.productId` | `rental.product` (`ObjectId -> Product`) | Populate or snapshot `productName`. |
+| `rental.customerId` / `customerName` | `rental.customer` (`ObjectId -> User`) | Derived from M09 auth (`req.user`) on `POST /api/rentals`. |
+| `rental.supplierId` / `supplierName` | `rental.supplier` (`ObjectId -> SupplierProfile`) | Derived from `product.supplier` on the backend. |
+| `rental.createdAt` (`YYYY-MM-DD`) | `timestamps.createdAt` (ISO Date) | Format ISO timestamp to `YYYY-MM-DD` for display if needed. |
+
+When M07 exposes the REST endpoints below, `rentalService.js` functions will transition from synchronous `localStorage` calls to async `apiClient` calls.
 
 ---
 

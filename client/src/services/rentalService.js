@@ -10,8 +10,67 @@ import {
   calculateRentalQuote,
   getTodayDateString,
 } from '../utils/rentalUtils.js'
+import { getInventory } from './supplierService.js'
 
 const STORAGE_KEY = 'eventloop_rental_requests_v1'
+export const RENTALS_CHANGED_EVENT = 'eventloop:rentals-changed'
+
+/**
+ * Generates a unique idempotency key for rental request submissions so
+ * double-clicks or retried POST calls cannot create duplicate bookings.
+ */
+export function createIdempotencyKey() {
+  if (typeof globalThis.crypto?.randomUUID === 'function') {
+    return globalThis.crypto.randomUUID()
+  }
+  return `rnt-key-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+}
+
+/**
+ * Retries safe read operations (e.g., apiClient GET calls) on transient
+ * network, timeout, or 5xx errors while failing immediately on 4xx errors.
+ */
+export async function fetchWithRetry(
+  requestFn,
+  { retries = 2, baseDelayMs = 250 } = {}
+) {
+  let attempt = 0
+  while (true) {
+    try {
+      return await requestFn()
+    } catch (error) {
+      const status = error?.response?.status
+      const isClientError = status >= 400 && status < 500
+      if (isClientError || attempt >= retries) {
+        throw error
+      }
+      attempt += 1
+      const delay = baseDelayMs * 2 ** (attempt - 1)
+      await new Promise((resolve) => setTimeout(resolve, delay))
+    }
+  }
+}
+
+/**
+ * Subscribes to local and cross-tab rental storage updates.
+ */
+export function subscribeToRentalChanges(onChange) {
+  if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') {
+    return () => {}
+  }
+  const handleCustom = () => onChange()
+  const handleStorage = (event) => {
+    if (!event.key || event.key === STORAGE_KEY) {
+      onChange()
+    }
+  }
+  window.addEventListener(RENTALS_CHANGED_EVENT, handleCustom)
+  window.addEventListener('storage', handleStorage)
+  return () => {
+    window.removeEventListener(RENTALS_CHANGED_EVENT, handleCustom)
+    window.removeEventListener('storage', handleStorage)
+  }
+}
 
 function readStoredRequests() {
   if (typeof window === 'undefined' || !window.localStorage) {
@@ -35,16 +94,65 @@ function readStoredRequests() {
 function writeStoredRequests(requests) {
   if (typeof window !== 'undefined' && window.localStorage) {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(requests))
+    if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent(RENTALS_CHANGED_EVENT, { detail: requests }))
+    }
   }
   return requests
 }
 
+function isRentalEligible(product) {
+  if (!product || typeof product !== 'object') return false
+  return Boolean(
+    product.rental ||
+      product.modes?.includes('rental') ||
+      String(product.transactionType || '').includes('Rental')
+  )
+}
+
+function normalizeRentalProduct(product) {
+  if (!product) return null
+  const id = product.id || product._id
+  if (!id) return null
+  const rental = product.rental && typeof product.rental === 'object' ? product.rental : {}
+  const dailyRate = Number(rental.dailyRate ?? product.dailyRate ?? product.rentalPrice ?? product.price ?? 0)
+  const totalStock = Math.max(1, Number(rental.totalStock ?? product.totalStock ?? 1))
+  const depositPerUnit = Math.max(0, Number(rental.depositPerUnit ?? product.depositPerUnit ?? 0))
+
+  return {
+    ...product,
+    id,
+    totalStock,
+    dailyRate,
+    depositPerUnit,
+    depositTerms:
+      rental.depositTerms ||
+      product.depositTerms ||
+      'Standard refundable equipment security deposit.',
+  }
+}
+
 export function getRentalProducts() {
-  return RENTAL_CATALOG
+  const inventoryItems = getInventory()
+    .filter((p) => p.active !== false && isRentalEligible(p))
+    .map(normalizeRentalProduct)
+    .filter(Boolean)
+
+  const mergedById = new Map()
+  for (const seedProduct of RENTAL_CATALOG) {
+    const normalized = normalizeRentalProduct(seedProduct)
+    if (normalized) mergedById.set(normalized.id, normalized)
+  }
+  for (const invProduct of inventoryItems) {
+    mergedById.set(invProduct.id, invProduct)
+  }
+  return Array.from(mergedById.values())
 }
 
 export function getRentalProductById(productId) {
-  return RENTAL_CATALOG.find((item) => item.id === productId) || null
+  if (!productId) return null
+  const match = getRentalProducts().find((item) => String(item.id) === String(productId))
+  return match || null
 }
 
 /**
@@ -66,12 +174,25 @@ export function resetDemoRentals() {
  * Replace with `apiClient.post('/rentals', payload)` when M07 backend is ready.
  */
 export function submitRentalRequest(payload) {
-  const product = getRentalProductById(payload.productId)
+  const product =
+    getRentalProductById(payload.productId) ||
+    (payload.product && isRentalEligible(payload.product)
+      ? normalizeRentalProduct(payload.product)
+      : null)
   if (!product) {
     return { ok: false, error: 'Please select a valid rental product.' }
   }
 
   const currentRequests = readStoredRequests()
+  if (payload.idempotencyKey) {
+    const existing = currentRequests.find(
+      (r) => r.idempotencyKey && r.idempotencyKey === payload.idempotencyKey
+    )
+    if (existing) {
+      return { ok: true, data: existing, requests: currentRequests, deduplicated: true }
+    }
+  }
+
   const availability = checkRentalAvailability({
     product,
     bookings: currentRequests,
@@ -123,6 +244,7 @@ export function submitRentalRequest(payload) {
     depositStatus: DEPOSIT_STATUS.PENDING_HOLD,
     notes: String(payload.notes || '').trim(),
     supplierNote: '',
+    idempotencyKey: payload.idempotencyKey || null,
     createdAt: getTodayDateString(),
   }
 
