@@ -26,6 +26,13 @@ const NAV_ITEMS = [
   { label: 'For Suppliers', to: '/suppliers', icon: Store },
 ]
 
+// These links are intentionally desktop-only; the existing mobile drawer stays unchanged.
+const DESKTOP_ACCOUNT_ITEMS = [
+  { label: 'My Account', to: '/account' },
+  { label: 'My Orders', to: '/orders' },
+  { label: 'Admin Dashboard', to: '/admin' },
+]
+
 function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [cartCount, setCartCount] = useState(() => getCartCount())
@@ -67,7 +74,7 @@ function Navbar() {
           {/* Desktop Navigation */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden lg:flex items-center gap-1"
+            className="hidden xl:flex items-center gap-0.5"
           >
             {NAV_ITEMS.map((item) => (
               <NavLink
@@ -75,7 +82,22 @@ function Navbar() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) =>
-                  `px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
+                  `px-2 py-2 rounded-lg text-xs font-medium transition-colors ${
+                    isActive
+                      ? 'text-indigo-600 bg-indigo-50/90 font-semibold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            ))}
+            {DESKTOP_ACCOUNT_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) =>
+                  `px-2 py-2 rounded-lg text-xs font-medium transition-colors ${
                     isActive
                       ? 'text-indigo-600 bg-indigo-50/90 font-semibold'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
@@ -88,7 +110,7 @@ function Navbar() {
           </nav>
 
           {/* Desktop Cart & Auth */}
-          <div className="hidden lg:flex items-center gap-2.5">
+          <div className="hidden xl:flex items-center gap-2.5">
             <NavLink
               to="/cart"
               aria-label={`Shopping cart with ${cartCount} item(s)`}
@@ -128,7 +150,7 @@ function Navbar() {
           </div>
 
           {/* Mobile Menu Toggle */}
-          <div className="flex items-center lg:hidden">
+          <div className="flex items-center xl:hidden">
             <button
               type="button"
               onClick={() => setMobileMenuOpen((prev) => !prev)}
@@ -153,7 +175,7 @@ function Navbar() {
       {mobileMenuOpen && (
         <div
           id="mobile-navigation-drawer"
-          className="lg:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 shadow-lg"
+          className="xl:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 shadow-lg"
         >
           <nav aria-label="Mobile Navigation" className="flex flex-col space-y-1">
             {NAV_ITEMS.map((item) => {

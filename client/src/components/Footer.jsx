@@ -148,6 +148,30 @@ function Footer() {
               </li>                
               <li>
                 <Link
+                  to="/account"
+                  className="text-slate-400 hover:text-white transition-colors"
+                >
+                  My Account
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/orders"
+                  className="text-slate-400 hover:text-white transition-colors"
+                >
+                  My Orders
+                </Link>
+              </li>
+              <li>
+                <Link
+                  to="/admin"
+                  className="text-slate-400 hover:text-white transition-colors"
+                >
+                  Admin Dashboard
+                </Link>
+              </li>
+              <li>
+                <Link
                   to="/suppliers?view=portal"
                   className="text-slate-400 hover:text-white transition-colors"
                 >
