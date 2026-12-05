@@ -18,34 +18,40 @@ import {
   BUNDLE_TIERS,
 } from '../services/bundleService.js'
 
-function getInitialCriteria() {
+function getInitialBundleState() {
   const saved = getSavedBundleDraft()
   if (saved && saved.criteria) {
-    return saved.criteria
+    const res = getMultiTierBundleRecommendations(saved.criteria)
+    if (res.valid) {
+      return {
+        criteria: saved.criteria,
+        bundleData: res,
+        activeTier: saved.tier || res.defaultTier || BUNDLE_TIERS.ESSENTIAL,
+      }
+    }
   }
-  return {
+
+  const defaultCriteria = {
     eventType: 'Wedding',
     guestCount: 150,
     budget: 350000,
   }
+  const res = getMultiTierBundleRecommendations(defaultCriteria)
+  return {
+    criteria: defaultCriteria,
+    bundleData: res.valid ? res : null,
+    activeTier: res.valid ? res.defaultTier : BUNDLE_TIERS.ESSENTIAL,
+  }
 }
 
 function BundleBuilderPage() {
-  const [criteria, setCriteria] = useState(getInitialCriteria)
+  const [initialState] = useState(getInitialBundleState)
+  const [criteria, setCriteria] = useState(initialState.criteria)
   const [errors, setErrors] = useState({})
+  const [activeTier, setActiveTier] = useState(initialState.activeTier)
+  const [bundleData, setBundleData] = useState(initialState.bundleData)
 
-  const [activeTier, setActiveTier] = useState(() => {
-    const saved = getSavedBundleDraft()
-    return saved && saved.tier ? saved.tier : BUNDLE_TIERS.STANDARD
-  })
-
-  const [bundleData, setBundleData] = useState(() => {
-    const initCriteria = getInitialCriteria()
-    const res = getMultiTierBundleRecommendations(initCriteria)
-    return res.valid ? res : null
-  })
-
-  const [hasGenerated, setHasGenerated] = useState(true)
+  const [hasGenerated, setHasGenerated] = useState(Boolean(initialState.bundleData))
   const [saveSuccess, setSaveSuccess] = useState(false)
   const [isGenerating, setIsGenerating] = useState(false)
 
@@ -79,6 +85,7 @@ function BundleBuilderPage() {
 
     setErrors({})
     setBundleData(result)
+    setActiveTier(result.defaultTier)
     setHasGenerated(true)
     setIsGenerating(false)
   }
@@ -90,7 +97,7 @@ function BundleBuilderPage() {
     const result = getMultiTierBundleRecommendations(nextCriteria)
     if (result.valid) {
       setBundleData(result)
-      setActiveTier(BUNDLE_TIERS.STANDARD)
+      setActiveTier(result.defaultTier)
       setHasGenerated(true)
     }
   }
@@ -104,6 +111,7 @@ function BundleBuilderPage() {
     setCriteria(defaultCriteria)
     setErrors({})
     setBundleData(null)
+    setActiveTier(BUNDLE_TIERS.ESSENTIAL)
     setHasGenerated(false)
     setSaveSuccess(false)
     clearBundleDraft()
@@ -185,26 +193,33 @@ function BundleBuilderPage() {
 
         {/* Step 2: Recommendations and Financial Summary Workspace */}
         {hasGenerated && activeBundle ? (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left 8 columns: Package Tiers & Item Cards */}
-            <div className="lg:col-span-8 space-y-6">
-              <BundleRecommendations
-                bundle={activeBundle}
-                activeTier={activeTier}
-                onTierChange={(tier) => setActiveTier(tier)}
-              />
-            </div>
+          activeBundle.items && activeBundle.items.length > 0 ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              {/* Left 8 columns: Package Tiers & Item Cards */}
+              <div className="lg:col-span-8 space-y-6">
+                <BundleRecommendations
+                  bundle={activeBundle}
+                  activeTier={activeTier}
+                  onTierChange={(tier) => setActiveTier(tier)}
+                />
+              </div>
 
-            {/* Right 4 columns: Sticky Cost Summary & Rental Savings */}
-            <div className="lg:col-span-4 lg:sticky lg:top-24">
-              <BundleCostSummary
-                bundle={activeBundle}
-                onSaveDraft={handleSaveDraft}
-                onReset={handleReset}
-                saveSuccess={saveSuccess}
-              />
+              {/* Right 4 columns: Sticky Cost Summary & Rental Savings */}
+              <div className="lg:col-span-4 lg:sticky lg:top-24">
+                <BundleCostSummary
+                  bundle={activeBundle}
+                  onSaveDraft={handleSaveDraft}
+                  onReset={handleReset}
+                  saveSuccess={saveSuccess}
+                />
+              </div>
             </div>
-          </div>
+          ) : (
+            <BundleEmptyState
+              type="no_match"
+              onReset={handleReset}
+            />
+          )
         ) : (
           <BundleEmptyState
             type="initial"

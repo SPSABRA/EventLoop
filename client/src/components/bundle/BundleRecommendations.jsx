@@ -6,7 +6,11 @@ import {
 } from 'lucide-react'
 import Badge from '../ui/Badge.jsx'
 import BundleItemCard from './BundleItemCard.jsx'
-import { BUNDLE_TIERS, BUNDLE_TIER_DETAILS } from '../../data/bundleRulesData.js'
+import {
+  EVENT_TYPES,
+  BUNDLE_TIERS,
+  BUNDLE_TIER_DETAILS,
+} from '../../data/bundleRulesData.js'
 
 function BundleRecommendations({
   bundle,
@@ -17,6 +21,7 @@ function BundleRecommendations({
 
   const tierMeta = BUNDLE_TIER_DETAILS[activeTier] || BUNDLE_TIER_DETAILS[BUNDLE_TIERS.STANDARD]
   const quantities = bundle.quantities || {}
+  const isBirthdayParty = bundle.eventType === EVENT_TYPES.BIRTHDAY_PARTY
 
   return (
     <section className="space-y-6">
@@ -84,21 +89,29 @@ function BundleRecommendations({
             <span>Rule Scaling for {quantities.guestCount} Guests</span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div
+            className={`grid grid-cols-2 ${
+              isBirthdayParty ? '' : 'sm:grid-cols-4'
+            } gap-2 text-xs`}
+          >
             <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
               <span className="text-slate-400 block text-[10px] uppercase font-semibold">Chairs</span>
               <span className="font-bold text-slate-900 text-sm">{quantities.chairs} units</span>
             </div>
 
-            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
-              <span className="text-slate-400 block text-[10px] uppercase font-semibold">Tables</span>
-              <span className="font-bold text-slate-900 text-sm">{quantities.tables} tables</span>
-            </div>
+            {!isBirthdayParty && (
+              <>
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span className="text-slate-400 block text-[10px] uppercase font-semibold">Tables</span>
+                  <span className="font-bold text-slate-900 text-sm">{quantities.tables} tables</span>
+                </div>
 
-            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
-              <span className="text-slate-400 block text-[10px] uppercase font-semibold">Centerpieces</span>
-              <span className="font-bold text-slate-900 text-sm">{quantities.centerpieces} units</span>
-            </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <span className="text-slate-400 block text-[10px] uppercase font-semibold">Centerpieces</span>
+                  <span className="font-bold text-slate-900 text-sm">{quantities.centerpieces} units</span>
+                </div>
+              </>
+            )}
 
             <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/70">
               <span className="text-slate-400 block text-[10px] uppercase font-semibold">Audio Tier</span>
@@ -109,27 +122,23 @@ function BundleRecommendations({
       )}
 
       {/* Recommended Items Grid */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between text-xs text-slate-500 font-semibold px-1">
-          <span className="flex items-center gap-1.5">
-            <Layers className="w-4 h-4 text-indigo-600" />
-            <span>Recommended Essentials ({bundle.items?.length || 0} items)</span>
-          </span>
-          <span>Prices in LKR</span>
-        </div>
+      {bundle.items && bundle.items.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs text-slate-500 font-semibold px-1">
+            <span className="flex items-center gap-1.5">
+              <Layers className="w-4 h-4 text-indigo-600" />
+              <span>Recommended Essentials ({bundle.items.length} items)</span>
+            </span>
+            <span>Prices in LKR</span>
+          </div>
 
-        {bundle.items && bundle.items.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {bundle.items.map((item) => (
               <BundleItemCard key={item.id} item={item} />
             ))}
           </div>
-        ) : (
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-slate-500 text-xs">
-            No items matched the active filters for this tier.
-          </div>
-        )}
-      </div>
+        </div>
+      )}
     </section>
   )
 }

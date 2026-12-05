@@ -1,22 +1,31 @@
-import { Sparkles, HelpCircle, Layers, ArrowRight } from 'lucide-react'
+import { Sparkles, HelpCircle, Layers, ArrowRight, RotateCcw } from 'lucide-react'
 import Button from '../ui/Button.jsx'
 
-function BundleEmptyState({ type = 'initial', onQuickFill }) {
+function BundleEmptyState({ type = 'initial', onQuickFill, onReset }) {
   if (type === 'no_match') {
     return (
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-8 sm:p-12 text-center space-y-4">
+      <div className="bg-white rounded-3xl border border-slate-200/90 p-8 sm:p-12 text-center space-y-5">
         <div className="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 mx-auto flex items-center justify-center">
           <HelpCircle className="w-6 h-6" />
         </div>
         <div className="max-w-md mx-auto space-y-2">
           <h3 className="text-lg font-bold text-slate-900">
-            No Exact Bundle Matches
+            No Compatible Bundle Matches
           </h3>
           <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-            We couldn’t assemble a complete package matching your exact parameters.
-            Try adjusting your guest count or increasing your budget limit.
+            No compatible products were found for the selected event parameters.
+            Try choosing another event type, adjusting your criteria, or resetting
+            your inputs.
           </p>
         </div>
+        {onReset && (
+          <div>
+            <Button type="button" variant="secondary" size="sm" onClick={onReset}>
+              <RotateCcw className="w-3.5 h-3.5 text-slate-500" />
+              <span>Reset Inputs</span>
+            </Button>
+          </div>
+        )}
       </div>
     )
   }

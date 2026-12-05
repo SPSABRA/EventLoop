@@ -271,6 +271,66 @@ export const BUNDLE_TIER_DETAILS = Object.freeze({
 })
 
 // ============================================================================
+// 5B. M04 CATEGORY NORMALIZATION & EVENT COMPATIBILITY FALLBACKS
+// ============================================================================
+
+export const CATEGORY_SLUG_MAP = Object.freeze({
+  decorations: 'Decorations',
+  backdrops: 'Backdrops & Stage Walls',
+  'table-centerpieces': 'Table Centerpieces',
+  'chairs-furniture': 'Chairs & Event Furniture',
+  'lighting-equipment': 'Lighting Equipment',
+  'sound-systems': 'Sound Systems & Audio',
+  'party-supplies': 'Party Supplies & Tableware',
+  'event-equipment': 'Canopies, Staging & Equipment',
+})
+
+export const CATEGORY_DEFAULT_EVENT_TYPES = Object.freeze({
+  Decorations: [
+    EVENT_TYPES.WEDDING,
+    EVENT_TYPES.BIRTHDAY_PARTY,
+    EVENT_TYPES.UNIVERSITY_EVENT,
+    EVENT_TYPES.CORPORATE_EVENT,
+  ],
+  'Backdrops & Stage Walls': [
+    EVENT_TYPES.WEDDING,
+    EVENT_TYPES.BIRTHDAY_PARTY,
+    EVENT_TYPES.UNIVERSITY_EVENT,
+    EVENT_TYPES.CORPORATE_EVENT,
+  ],
+  'Table Centerpieces': [
+    EVENT_TYPES.WEDDING,
+    EVENT_TYPES.CORPORATE_EVENT,
+  ],
+  'Chairs & Event Furniture': [
+    EVENT_TYPES.WEDDING,
+    EVENT_TYPES.BIRTHDAY_PARTY,
+    EVENT_TYPES.UNIVERSITY_EVENT,
+    EVENT_TYPES.CORPORATE_EVENT,
+  ],
+  'Lighting Equipment': [
+    EVENT_TYPES.WEDDING,
+    EVENT_TYPES.BIRTHDAY_PARTY,
+    EVENT_TYPES.UNIVERSITY_EVENT,
+    EVENT_TYPES.CORPORATE_EVENT,
+  ],
+  'Sound Systems & Audio': [
+    EVENT_TYPES.WEDDING,
+    EVENT_TYPES.BIRTHDAY_PARTY,
+    EVENT_TYPES.UNIVERSITY_EVENT,
+    EVENT_TYPES.CORPORATE_EVENT,
+  ],
+  'Party Supplies & Tableware': [
+    EVENT_TYPES.BIRTHDAY_PARTY,
+  ],
+  'Canopies, Staging & Equipment': [
+    EVENT_TYPES.WEDDING,
+    EVENT_TYPES.UNIVERSITY_EVENT,
+    EVENT_TYPES.CORPORATE_EVENT,
+  ],
+})
+
+// ============================================================================
 // 6. TEMPORARY SAMPLE PRODUCT CATALOG (FOR M06 DEMO & TESTING ONLY)
 // ============================================================================
 

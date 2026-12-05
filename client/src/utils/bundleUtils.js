@@ -16,6 +16,8 @@ import {
   BUDGET_STATUS_CONFIG,
   SAVINGS_CONFIG,
   BUNDLE_TIERS,
+  CATEGORY_SLUG_MAP,
+  CATEGORY_DEFAULT_EVENT_TYPES,
   TEMPORARY_MOCK_BUNDLE_PRODUCTS,
 } from '../data/bundleRulesData.js'
 
@@ -355,7 +357,209 @@ export function calculateRentalSavings(items) {
 }
 
 // ============================================================================
-// 6. RULE-BASED RECOMMENDATION GENERATOR
+// 6. M04 CATALOGUE ADAPTER (SAFE NORMALIZATION)
+// ============================================================================
+
+function toValidPrice(value) {
+  if (value === null || value === undefined || value === '') return null
+  const num = Number(value)
+  return Number.isFinite(num) && num > 0 ? num : null
+}
+
+/**
+ * Safely normalizes an M04 product (raw API shape, marketplaceData shape,
+ * or catalogueService.normalizeProduct output) into the M06 bundle product format.
+ * Preserves existing M06 mock fields when already present.
+ * Never invents missing purchase/rental prices.
+ *
+ * @param {object} product - M04 or M06 product object
+ * @returns {object|null} Normalized bundle product or null if invalid
+ */
+export function adaptCatalogueProduct(product) {
+  if (!product || typeof product !== 'object') {
+    return null
+  }
+
+  const rawId = product.id ?? product._id
+  const name = typeof product.name === 'string' ? product.name.trim() : ''
+  if (!rawId && !name) {
+    return null
+  }
+
+  const id = rawId
+    ? String(rawId)
+    : `adapted-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`
+
+  // Normalize category from object, string, categoryName, or categorySlug
+  const categoryObj =
+    typeof product.category === 'object' && product.category !== null
+      ? product.category
+      : null
+  const rawCategorySlug = String(
+    categoryObj?.slug || product.categorySlug || ''
+  )
+    .trim()
+    .toLowerCase()
+  const rawCategoryName = String(
+    categoryObj?.name ||
+      product.categoryName ||
+      (typeof product.category === 'string' ? product.category : '')
+  ).trim()
+
+  const category =
+    CATEGORY_SLUG_MAP[rawCategoryName.toLowerCase()] ||
+    rawCategoryName ||
+    CATEGORY_SLUG_MAP[rawCategorySlug] ||
+    'Uncategorised'
+
+  // Normalize transaction modes ('rental', 'purchase')
+  let modes = []
+  if (Array.isArray(product.modes) && product.modes.length > 0) {
+    modes = product.modes
+      .map((m) => String(m).trim().toLowerCase())
+      .filter((m) => m === 'rental' || m === 'purchase')
+  } else if (
+    typeof product.transactionType === 'string' &&
+    product.transactionType.trim()
+  ) {
+    const tx = product.transactionType.toLowerCase()
+    if (tx.includes('rental')) modes.push('rental')
+    if (tx.includes('purchase') || tx.includes('sale') || tx.includes('buy')) {
+      modes.push('purchase')
+    }
+  }
+
+  // Normalize rental and purchase prices without inventing unavailable rates
+  let rentalPrice = toValidPrice(
+    product.rentalPrice !== undefined
+      ? product.rentalPrice
+      : product.rental?.dailyRate
+  )
+  let purchasePrice = toValidPrice(product.purchasePrice)
+
+  if (
+    rentalPrice === null &&
+    product.rentalPrice === undefined &&
+    product.rental?.dailyRate === undefined &&
+    modes.includes('rental')
+  ) {
+    rentalPrice = toValidPrice(product.price)
+  }
+
+  if (
+    purchasePrice === null &&
+    product.purchasePrice === undefined &&
+    modes.includes('purchase')
+  ) {
+    purchasePrice = toValidPrice(product.price)
+  }
+
+  if (modes.length === 0) {
+    if (rentalPrice !== null) modes.push('rental')
+    if (purchasePrice !== null) modes.push('purchase')
+  }
+
+  // Determine default acquisition mode based on available valid prices
+  let defaultAcquisition
+  if (product.defaultAcquisition === 'Rental' && rentalPrice !== null) {
+    defaultAcquisition = 'Rental'
+  } else if (product.defaultAcquisition === 'Purchase' && purchasePrice !== null) {
+    defaultAcquisition = 'Purchase'
+  } else if (modes.includes('rental') && rentalPrice !== null) {
+    defaultAcquisition = 'Rental'
+  } else if (modes.includes('purchase') && purchasePrice !== null) {
+    defaultAcquisition = 'Purchase'
+  } else if (rentalPrice !== null) {
+    defaultAcquisition = 'Rental'
+  } else if (purchasePrice !== null) {
+    defaultAcquisition = 'Purchase'
+  } else {
+    defaultAcquisition =
+      product.defaultAcquisition ||
+      (modes.includes('rental') ? 'Rental' : 'Purchase')
+  }
+
+  // Normalize supplier and optional display metadata safely
+  const supplierObj =
+    typeof product.supplier === 'object' && product.supplier !== null
+      ? product.supplier
+      : null
+  const supplierName =
+    supplierObj?.businessName ||
+    supplierObj?.name ||
+    product.supplierName ||
+    'Supplier details unavailable'
+  const location =
+    product.location ||
+    product.supplierLocation ||
+    supplierObj?.location ||
+    supplierObj?.address ||
+    ''
+  const image =
+    product.image ||
+    (Array.isArray(product.gallery) && product.gallery[0]) ||
+    ''
+  const unitLabel =
+    product.unitLabel ||
+    product.priceUnit ||
+    (defaultAcquisition === 'Rental' ? 'per day rental' : 'unit price')
+  const shortDescription =
+    product.shortDescription || product.description || ''
+
+  // Derive M06 compatibility & scaling hints only if not explicitly provided
+  const allowedEventTypes = Array.isArray(product.allowedEventTypes)
+    ? [...product.allowedEventTypes]
+    : [...(CATEGORY_DEFAULT_EVENT_TYPES[category] || [])]
+
+  let scalesWith = product.scalesWith || null
+  if (!scalesWith) {
+    if (category === 'Chairs & Event Furniture') {
+      if (/table/i.test(name) && !/chair/i.test(name)) {
+        scalesWith = 'tables'
+      } else if (/chair|seat|bench|stool/i.test(name)) {
+        scalesWith = 'guests'
+      }
+    } else if (category === 'Table Centerpieces') {
+      scalesWith = 'centerpieces'
+    }
+  }
+
+  return {
+    ...product,
+    id,
+    name: name || 'Unnamed Product',
+    category,
+    categorySlug: rawCategorySlug,
+    modes,
+    defaultAcquisition,
+    rentalPrice,
+    purchasePrice,
+    unitLabel,
+    supplierName,
+    location,
+    image,
+    shortDescription,
+    allowedEventTypes,
+    scalesWith,
+    audioTier: product.audioTier || null,
+    lightingTier: product.lightingTier || null,
+    isTemporaryMock: Boolean(product.isTemporaryMock),
+  }
+}
+
+/**
+ * Normalizes an array of M04 or M06 products into M06 bundle product format.
+ *
+ * @param {Array<object>} products
+ * @returns {Array<object>}
+ */
+export function adaptCatalogueProducts(products) {
+  if (!Array.isArray(products)) return []
+  return products.map(adaptCatalogueProduct).filter(Boolean)
+}
+
+// ============================================================================
+// 7. RULE-BASED RECOMMENDATION GENERATOR
 // ============================================================================
 
 /**
@@ -388,16 +592,25 @@ export function generateBundleRecommendations(
   }
 
   const quantities = calculateGuestQuantities(guestCount, scalingRules)
-  const safeCatalog = Array.isArray(catalog) ? catalog : []
+  const adaptedCatalog = adaptCatalogueProducts(catalog)
 
-  // Filter catalog strictly by event compatibility
-  const compatibleProducts = safeCatalog.filter(
+  // Filter catalog strictly by event compatibility and valid pricing
+  const compatibleProducts = adaptedCatalog.filter(
     (p) =>
+      (p.rentalPrice !== null || p.purchasePrice !== null) &&
       Array.isArray(p.allowedEventTypes) &&
       p.allowedEventTypes.includes(eventType)
   )
 
   const items = []
+
+  const addItem = (product, quantity, preferredMode, reason) => {
+    if (!product) return
+    const item = createBundleItem(product, quantity, preferredMode, reason)
+    if (item) {
+      items.push(item)
+    }
+  }
 
   // Helper to pick a product by category and optional matcher
   const pickProduct = (category, matcher = () => true) => {
@@ -419,9 +632,7 @@ export function generateBundleRecommendations(
       pickProduct('Sound Systems & Audio')
   }
 
-  if (soundProduct) {
-    items.push(createBundleItem(soundProduct, 1, 'Rental', quantities.audioDescription))
-  }
+  addItem(soundProduct, 1, 'Rental', quantities.audioDescription)
 
   // --- Rule 2: Chairs & Seating ---
   // Weddings prefer Chiavari chairs; University prefer stacking chairs
@@ -438,57 +649,45 @@ export function generateBundleRecommendations(
       ) || pickProduct('Chairs & Event Furniture', (p) => p.scalesWith === 'guests')
   }
 
-  if (chairProduct) {
-    items.push(
-      createBundleItem(
-        chairProduct,
-        quantities.chairs,
-        'Rental',
-        `${quantities.chairs} chairs allocated for ${quantities.guestCount} guests (rounded to nearest 10).`
-      )
-    )
-  }
+  addItem(
+    chairProduct,
+    quantities.chairs,
+    'Rental',
+    `${quantities.chairs} chairs allocated for ${quantities.guestCount} guests (rounded to nearest 10).`
+  )
 
   // --- Rule 3: Banquet Tables (if applicable to event) ---
   const tableProduct = pickProduct('Chairs & Event Furniture', (p) => p.scalesWith === 'tables')
   if (tableProduct && eventType !== 'Birthday Party') {
-    items.push(
-      createBundleItem(
-        tableProduct,
-        quantities.tables,
-        'Rental',
-        `${quantities.tables} banquet tables (8 guests per table).`
-      )
+    addItem(
+      tableProduct,
+      quantities.tables,
+      'Rental',
+      `${quantities.tables} banquet tables (8 guests per table).`
     )
   }
 
   // --- Rule 4: Table Centerpieces (for Wedding / Corporate) ---
   const centerpieceProduct = pickProduct('Table Centerpieces')
   if (centerpieceProduct && (eventType === 'Wedding' || eventType === 'Corporate Event')) {
-    // In essential tier, client can rent; default is purchase/resale
+    // In essential tier, client can rent; default uses product defaultAcquisition
     const mode = tier === BUNDLE_TIERS.ESSENTIAL ? 'Rental' : centerpieceProduct.defaultAcquisition
-    items.push(
-      createBundleItem(
-        centerpieceProduct,
-        quantities.centerpieces,
-        mode,
-        `1 centerpiece per banquet table (${quantities.tables} tables).`
-      )
+    addItem(
+      centerpieceProduct,
+      quantities.centerpieces,
+      mode,
+      `1 centerpiece per banquet table (${quantities.tables} tables).`
     )
   }
 
   // --- Rule 5: Backdrops & Stage Walls ---
   const backdropProduct = pickProduct('Backdrops & Stage Walls')
-  if (backdropProduct) {
-    items.push(
-      createBundleItem(
-        backdropProduct,
-        1,
-        'Rental',
-        'Focal stage wall / event photo arch backdrop.'
-      )
-    )
-  }
+  addItem(
+    backdropProduct,
+    1,
+    'Rental',
+    'Focal stage wall / event photo arch backdrop.'
+  )
 
   // --- Rule 6: Lighting Equipment ---
   let lightingProduct
@@ -502,30 +701,22 @@ export function generateBundleRecommendations(
       pickProduct('Lighting Equipment')
   }
 
-  if (lightingProduct) {
-    items.push(
-      createBundleItem(
-        lightingProduct,
-        quantities.lightingKitQuantity,
-        'Rental',
-        quantities.lightingDescription
-      )
-    )
-  }
+  addItem(
+    lightingProduct,
+    quantities.lightingKitQuantity,
+    'Rental',
+    quantities.lightingDescription
+  )
 
   // --- Rule 7: Party Supplies (for Birthday Party) ---
   if (eventType === 'Birthday Party') {
     const suppliesProduct = pickProduct('Party Supplies & Tableware')
-    if (suppliesProduct) {
-      items.push(
-        createBundleItem(
-          suppliesProduct,
-          1,
-          suppliesProduct.defaultAcquisition || 'Purchase',
-          'Thematic celebration starter pack.'
-        )
-      )
-    }
+    addItem(
+      suppliesProduct,
+      1,
+      suppliesProduct?.defaultAcquisition || 'Purchase',
+      'Thematic celebration starter pack.'
+    )
   }
 
   // Financial calculations
@@ -548,10 +739,32 @@ export function generateBundleRecommendations(
 }
 
 /**
+ * Resolves the acquisition mode based on what pricing the product actually supports.
+ */
+function resolveAcquisitionMode(product, preferredMode) {
+  const hasRental = typeof product.rentalPrice === 'number' && product.rentalPrice > 0
+  const hasPurchase = typeof product.purchasePrice === 'number' && product.purchasePrice > 0
+
+  if (preferredMode === 'Rental') {
+    if (hasRental) return 'Rental'
+    if (hasPurchase) return 'Purchase'
+  }
+  if (preferredMode === 'Purchase') {
+    if (hasPurchase) return 'Purchase'
+    if (hasRental) return 'Rental'
+  }
+  if (hasRental) return 'Rental'
+  if (hasPurchase) return 'Purchase'
+  return null
+}
+
+/**
  * Internal helper to structure bundle items consistently.
  */
-function createBundleItem(product, quantity, acquisitionMode, allocationReason) {
-  const mode = acquisitionMode || product.defaultAcquisition || 'Rental'
+function createBundleItem(product, quantity, preferredMode, allocationReason) {
+  const mode = resolveAcquisitionMode(product, preferredMode || product.defaultAcquisition)
+  if (!mode) return null
+
   const unitPrice =
     mode === 'Rental'
       ? product.rentalPrice || 0
