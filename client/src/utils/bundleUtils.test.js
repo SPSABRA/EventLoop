@@ -7,12 +7,16 @@ import {
   calculateBudgetStatus,
   calculateRentalSavings,
   generateBundleRecommendations,
+  adaptCatalogueProduct,
+  adaptCatalogueProducts,
 } from './bundleUtils.js'
 import {
   EVENT_TYPES,
   BUDGET_STATUS,
   BUNDLE_TIERS,
+  TEMPORARY_MOCK_BUNDLE_PRODUCTS,
 } from '../data/bundleRulesData.js'
+import { FEATURED_PRODUCTS } from '../data/marketplaceData.js'
 
 // ============================================================================
 // 1. INPUT VALIDATION TESTS
@@ -376,4 +380,111 @@ test('generateBundleRecommendations handles empty or invalid catalog safely', ()
   assert.equal(emptyBundle.items.length, 0)
   assert.equal(emptyBundle.totals.totalPackageCost, 0)
   assert.equal(emptyBundle.budgetStatus.status, BUDGET_STATUS.WITHIN_BUDGET)
+})
+
+// ============================================================================
+// 7. M04 CATALOGUE ADAPTER TESTS
+// ============================================================================
+
+test('adaptCatalogueProduct normalizes populated M04 API product structures safely', () => {
+  const rawApiProduct = {
+    _id: '665f1a2b3c4d5e6f7a8b9c01',
+    name: 'LED RGB Par Can Lighting Rig',
+    category: { _id: 'cat-5', name: 'Lighting Equipment', slug: 'lighting-equipment' },
+    supplier: { businessName: 'Lumina Stage Systems', location: 'Kandy' },
+    modes: ['rental', 'purchase'],
+    rental: { dailyRate: 5500, totalStock: 4 },
+    purchasePrice: 42000,
+    gallery: ['https://example.com/led-par.jpg'],
+    description: 'Set of 8 RGB LED Par Cans with DMX controller',
+  }
+
+  const adapted = adaptCatalogueProduct(rawApiProduct)
+  assert.equal(adapted.id, '665f1a2b3c4d5e6f7a8b9c01')
+  assert.equal(adapted.category, 'Lighting Equipment')
+  assert.equal(adapted.supplierName, 'Lumina Stage Systems')
+  assert.equal(adapted.location, 'Kandy')
+  assert.equal(adapted.rentalPrice, 5500)
+  assert.equal(adapted.purchasePrice, 42000)
+  assert.equal(adapted.defaultAcquisition, 'Rental')
+  assert.equal(adapted.image, 'https://example.com/led-par.jpg')
+  assert.equal(adapted.isTemporaryMock, false)
+  assert.ok(adapted.allowedEventTypes.includes(EVENT_TYPES.WEDDING))
+})
+
+test('adaptCatalogueProduct handles M04 rental-only and purchase-only modes without inventing prices', () => {
+  const rentalOnly = adaptCatalogueProduct({
+    id: 'm04-r1',
+    name: 'PA Speaker System',
+    category: 'Sound Systems & Audio',
+    modes: ['rental'],
+    rentalPrice: 8500,
+    purchasePrice: null,
+  })
+  assert.equal(rentalOnly.rentalPrice, 8500)
+  assert.equal(rentalOnly.purchasePrice, null)
+  assert.equal(rentalOnly.defaultAcquisition, 'Rental')
+  assert.equal(rentalOnly.supplierName, 'Supplier details unavailable')
+
+  const purchaseOnly = adaptCatalogueProduct({
+    id: 'm04-p1',
+    name: 'Festoon String Lights',
+    categorySlug: 'lighting-equipment',
+    transactionType: 'Purchase',
+    price: 24500,
+  })
+  assert.equal(purchaseOnly.category, 'Lighting Equipment')
+  assert.equal(purchaseOnly.rentalPrice, null)
+  assert.equal(purchaseOnly.purchasePrice, 24500)
+  assert.equal(purchaseOnly.defaultAcquisition, 'Purchase')
+})
+
+test('adaptCatalogueProducts converts actual FEATURED_PRODUCTS from marketplaceData and runs bundle generation', () => {
+  const adapted = adaptCatalogueProducts(FEATURED_PRODUCTS)
+  assert.equal(adapted.length, FEATURED_PRODUCTS.length)
+
+  const weddingBundle = generateBundleRecommendations(
+    {
+      eventType: EVENT_TYPES.WEDDING,
+      guestCount: 100,
+      budget: 250000,
+    },
+    adapted
+  )
+
+  assert.equal(weddingBundle.valid, true)
+  assert.ok(weddingBundle.items.length > 0)
+  for (const item of weddingBundle.items) {
+    assert.ok(item.unitPrice > 0, `Expected positive unitPrice for ${item.name}`)
+    assert.equal(item.isTemporaryMock, false)
+  }
+})
+
+test('adaptCatalogueProduct preserves temporary mock products intact and skips invalid/unpriced items', () => {
+  const mockAdapted = adaptCatalogueProduct(TEMPORARY_MOCK_BUNDLE_PRODUCTS[0])
+  assert.equal(mockAdapted.isTemporaryMock, true)
+  assert.equal(mockAdapted.id, TEMPORARY_MOCK_BUNDLE_PRODUCTS[0].id)
+
+  assert.equal(adaptCatalogueProduct(null), null)
+  assert.equal(adaptCatalogueProduct({}), null)
+
+  // Unpriced product should be ignored during recommendation generation
+  const bundleWithUnpriced = generateBundleRecommendations(
+    {
+      eventType: EVENT_TYPES.CORPORATE_EVENT,
+      guestCount: 50,
+      budget: 100000,
+    },
+    [
+      {
+        id: 'unpriced-1',
+        name: 'Broken Unpriced PA',
+        category: 'Sound Systems & Audio',
+        modes: ['rental'],
+        rentalPrice: null,
+        purchasePrice: null,
+      },
+    ]
+  )
+  assert.equal(bundleWithUnpriced.items.length, 0)
 })
