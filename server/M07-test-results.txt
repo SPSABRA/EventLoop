@@ -1,0 +1,30 @@
+
+EventLoop - M07 Backend Automated Test Results
+================================================
+
+Test Command: npm test
+Test Framework: Node.js Built-in Test Runner
+
+Total Tests : 54
+Passed      : 54
+Failed      : 0
+Cancelled   : 0
+Skipped     : 0
+Todo        : 0
+Duration    : 14651.4857 ms
+
+Tested Areas:
+- API authentication and authorization
+- Customer registration and login
+- Supplier onboarding and verification
+- JWT and password security
+- Product, Cart and Order model validation
+- Rental date and availability validation
+- Rental deposit status model validation
+- MongoDB database integration tests
+- Review and supplier rating updates
+- Order and rental request relationships
+
+Result:
+All 54 automated tests passed successfully.
+No failed or skipped tests.
