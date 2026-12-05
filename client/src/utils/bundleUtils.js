@@ -430,11 +430,8 @@ export function adaptCatalogueProduct(product) {
   }
 
   // Normalize rental and purchase prices without inventing unavailable rates
-  let rentalPrice = toValidPrice(
-    product.rentalPrice !== undefined
-      ? product.rentalPrice
-      : product.rental?.dailyRate
-  )
+  let rentalPrice =
+    toValidPrice(product.rentalPrice) ?? toValidPrice(product.rental?.dailyRate)
   let purchasePrice = toValidPrice(product.purchasePrice)
 
   if (
@@ -511,7 +508,12 @@ export function adaptCatalogueProduct(product) {
     ? [...product.allowedEventTypes]
     : [...(CATEGORY_DEFAULT_EVENT_TYPES[category] || [])]
 
-  let scalesWith = product.scalesWith || null
+  const bundleMeta =
+    typeof product.bundleMeta === 'object' && product.bundleMeta !== null
+      ? product.bundleMeta
+      : null
+
+  let scalesWith = product.scalesWith || bundleMeta?.scalesWith || null
   if (!scalesWith) {
     if (category === 'Chairs & Event Furniture') {
       if (/table/i.test(name) && !/chair/i.test(name)) {
@@ -541,8 +543,8 @@ export function adaptCatalogueProduct(product) {
     shortDescription,
     allowedEventTypes,
     scalesWith,
-    audioTier: product.audioTier || null,
-    lightingTier: product.lightingTier || null,
+    audioTier: product.audioTier || bundleMeta?.audioTier || null,
+    lightingTier: product.lightingTier || bundleMeta?.lightingTier || null,
     isTemporaryMock: Boolean(product.isTemporaryMock),
   }
 }
@@ -594,9 +596,10 @@ export function generateBundleRecommendations(
   const quantities = calculateGuestQuantities(guestCount, scalingRules)
   const adaptedCatalog = adaptCatalogueProducts(catalog)
 
-  // Filter catalog strictly by event compatibility and valid pricing
+  // Filter catalog strictly by active status, event compatibility, and valid pricing
   const compatibleProducts = adaptedCatalog.filter(
     (p) =>
+      p.active !== false &&
       (p.rentalPrice !== null || p.purchasePrice !== null) &&
       Array.isArray(p.allowedEventTypes) &&
       p.allowedEventTypes.includes(eventType)
@@ -619,34 +622,60 @@ export function generateBundleRecommendations(
     )
   }
 
+  const isMultiUnitPack = (p) => /\b(batch|set|pack)\s+of\s+\d+/i.test(p.name)
+
   // --- Rule 1: Sound Systems & Audio ---
-  // If tier is essential, prefer compact if available; if heavy guest count, pick heavy
+  // Heavy guest counts or Premium tier prefer heavy; Standard guest counts prefer standard/compact;
+  // Essential or compact guest counts prefer compact/standard.
   let soundProduct
   if (quantities.audioTier === 'heavy' || tier === BUNDLE_TIERS.PREMIUM) {
     soundProduct =
       pickProduct('Sound Systems & Audio', (p) => p.audioTier === 'heavy') ||
+      pickProduct('Sound Systems & Audio', (p) => p.audioTier === 'standard') ||
+      pickProduct('Sound Systems & Audio')
+  } else if (quantities.audioTier === 'standard' && tier !== BUNDLE_TIERS.ESSENTIAL) {
+    soundProduct =
+      pickProduct('Sound Systems & Audio', (p) => p.audioTier === 'standard') ||
+      pickProduct('Sound Systems & Audio', (p) => p.audioTier === 'compact') ||
       pickProduct('Sound Systems & Audio')
   } else {
     soundProduct =
       pickProduct('Sound Systems & Audio', (p) => p.audioTier === 'compact') ||
+      pickProduct('Sound Systems & Audio', (p) => p.audioTier === 'standard') ||
       pickProduct('Sound Systems & Audio')
   }
 
   addItem(soundProduct, 1, 'Rental', quantities.audioDescription)
 
   // --- Rule 2: Chairs & Seating ---
-  // Weddings prefer Chiavari chairs; University prefer stacking chairs
+  // Weddings prefer single-unit Chiavari chairs; University/Essential prefer stacking chairs
   let chairProduct
   if (eventType === 'University Event' || tier === BUNDLE_TIERS.ESSENTIAL) {
     chairProduct =
+      pickProduct(
+        'Chairs & Event Furniture',
+        (p) =>
+          !isMultiUnitPack(p) &&
+          (p.id.includes('chair-02') || p.name.toLowerCase().includes('stacking'))
+      ) ||
+      pickProduct('Chairs & Event Furniture', (p) => !isMultiUnitPack(p) && p.scalesWith === 'guests') ||
       pickProduct('Chairs & Event Furniture', (p) =>
         p.id.includes('chair-02') || p.name.toLowerCase().includes('stacking')
-      ) || pickProduct('Chairs & Event Furniture', (p) => p.scalesWith === 'guests')
+      ) ||
+      pickProduct('Chairs & Event Furniture', (p) => p.scalesWith === 'guests')
   } else {
     chairProduct =
+      pickProduct(
+        'Chairs & Event Furniture',
+        (p) =>
+          !isMultiUnitPack(p) &&
+          (p.id.includes('chair-01') || p.name.toLowerCase().includes('chiavari'))
+      ) ||
+      pickProduct('Chairs & Event Furniture', (p) => !isMultiUnitPack(p) && p.scalesWith === 'guests') ||
       pickProduct('Chairs & Event Furniture', (p) =>
         p.id.includes('chair-01') || p.name.toLowerCase().includes('chiavari')
-      ) || pickProduct('Chairs & Event Furniture', (p) => p.scalesWith === 'guests')
+      ) ||
+      pickProduct('Chairs & Event Furniture', (p) => p.scalesWith === 'guests')
   }
 
   addItem(
@@ -668,7 +697,9 @@ export function generateBundleRecommendations(
   }
 
   // --- Rule 4: Table Centerpieces (for Wedding / Corporate) ---
-  const centerpieceProduct = pickProduct('Table Centerpieces')
+  const centerpieceProduct =
+    pickProduct('Table Centerpieces', (p) => !isMultiUnitPack(p)) ||
+    pickProduct('Table Centerpieces')
   if (centerpieceProduct && (eventType === 'Wedding' || eventType === 'Corporate Event')) {
     // In essential tier, client can rent; default uses product defaultAcquisition
     const mode = tier === BUNDLE_TIERS.ESSENTIAL ? 'Rental' : centerpieceProduct.defaultAcquisition
@@ -693,6 +724,7 @@ export function generateBundleRecommendations(
   let lightingProduct
   if (quantities.lightingTier === 'stage_concert' || tier === BUNDLE_TIERS.PREMIUM) {
     lightingProduct =
+      pickProduct('Lighting Equipment', (p) => p.lightingTier === 'stage_concert') ||
       pickProduct('Lighting Equipment', (p) => p.lightingTier === 'enhanced') ||
       pickProduct('Lighting Equipment')
   } else {
