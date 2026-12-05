@@ -172,3 +172,13 @@ export function resetProfileOverrides() {
   }
   return { ok: true }
 }
+
+/** Clears active customer and supplier session pointers on logout (M09). */
+export function clearCurrentIdentities() {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    window.localStorage.removeItem(IDENTITY_CUSTOMER_KEY)
+    window.localStorage.removeItem(IDENTITY_SUPPLIER_KEY)
+    window.dispatchEvent(new CustomEvent(IDENTITY_CHANGED_EVENT))
+  }
+  return { ok: true }
+}

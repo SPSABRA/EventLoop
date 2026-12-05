@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
 import {
   Package,
   Menu,
@@ -12,10 +12,15 @@ import {
   Info,
   Store,
   Home as HomeIcon,
+  LogOut,
+  User as UserIcon,
+  ShieldCheck,
 } from 'lucide-react'
 import PageContainer from './ui/PageContainer.jsx'
 import Button from './ui/Button.jsx'
 import { getCartCount, CART_CHANGED_EVENT } from '../services/cartService.js'
+import { useAuth } from '../context/useAuth.js'
+import { USER_ROLES } from '../services/authService.js'
 
 const NAV_ITEMS = [
   { label: 'Home', to: '/', icon: HomeIcon, end: true },
@@ -26,16 +31,35 @@ const NAV_ITEMS = [
   { label: 'For Suppliers', to: '/suppliers', icon: Store },
 ]
 
-// These links are intentionally desktop-only; the existing mobile drawer stays unchanged.
-const DESKTOP_ACCOUNT_ITEMS = [
-  { label: 'My Account', to: '/account' },
-  { label: 'My Orders', to: '/orders' },
-  { label: 'Admin Dashboard', to: '/admin' },
-]
+function getRoleNavItems(role) {
+  if (role === USER_ROLES.CUSTOMER) {
+    return [{ label: 'My Orders', to: '/orders', icon: ShoppingBag }]
+  }
+  return []
+}
+
+function getDashboardLink(role) {
+  if (role === USER_ROLES.SUPPLIER) {
+    return { to: '/suppliers', label: 'Supplier Portal', icon: Store }
+  }
+  if (role === USER_ROLES.ADMIN) {
+    return { to: '/admin', label: 'Admin Dashboard', icon: ShieldCheck }
+  }
+  return { to: '/account', label: 'My Account', icon: UserIcon }
+}
+
+const desktopNavLinkClass = ({ isActive }) =>
+  `px-2 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+    isActive
+      ? 'text-indigo-600 bg-indigo-50/90 font-semibold'
+      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+  }`
 
 function Navbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [cartCount, setCartCount] = useState(() => getCartCount())
+  const { isAuthenticated, user, role, logout } = useAuth()
+  const navigate = useNavigate()
 
   // Keep the cart badge in sync with the shared cart service (M03).
   useEffect(() => {
@@ -47,6 +71,17 @@ function Navbar() {
   const closeMobileMenu = () => {
     setMobileMenuOpen(false)
   }
+
+  const handleLogout = async () => {
+    closeMobileMenu()
+    await logout()
+    navigate('/login')
+  }
+
+  const roleNavItems = isAuthenticated ? getRoleNavItems(role) : []
+  const dashboard = getDashboardLink(role)
+  const DashboardIcon = dashboard.icon
+  const firstName = String(user?.name || '').trim().split(/\s+/)[0] || 'Account'
 
   return (
     <header className="sticky top-0 z-40 w-full bg-white/95 backdrop-blur-md border-b border-slate-200/80">
@@ -81,28 +116,16 @@ function Navbar() {
                 key={item.to}
                 to={item.to}
                 end={item.end}
-                className={({ isActive }) =>
-                  `px-2 py-2 rounded-lg text-xs font-medium transition-colors ${
-                    isActive
-                      ? 'text-indigo-600 bg-indigo-50/90 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
-                  }`
-                }
+                className={desktopNavLinkClass}
               >
                 {item.label}
               </NavLink>
             ))}
-            {DESKTOP_ACCOUNT_ITEMS.map((item) => (
+            {roleNavItems.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
-                className={({ isActive }) =>
-                  `px-2 py-2 rounded-lg text-xs font-medium transition-colors ${
-                    isActive
-                      ? 'text-indigo-600 bg-indigo-50/90 font-semibold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
-                  }`
-                }
+                className={desktopNavLinkClass}
               >
                 {item.label}
               </NavLink>
@@ -130,23 +153,69 @@ function Navbar() {
               )}
             </NavLink>
 
-            <NavLink
-              to="/login"
-              className={({ isActive }) =>
-                `px-3.5 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'text-indigo-600 bg-indigo-50'
-                    : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
-                }`
-              }
-            >
-              Sign In
-            </NavLink>
+            {isAuthenticated ? (
+              <>
+                <NavLink
+                  to={dashboard.to}
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                      isActive
+                        ? 'text-indigo-600 bg-indigo-50 font-semibold'
+                        : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+                    }`
+                  }
+                >
+                  <DashboardIcon className="w-4 h-4 shrink-0" />
+                  <span>{dashboard.label}</span>
+                </NavLink>
 
-            <Button to="/register" variant="primary" size="sm">
-              <span>Register</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </Button>
+                <NavLink
+                  to="/profile"
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors whitespace-nowrap ${
+                      isActive
+                        ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                        : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                    }`
+                  }
+                >
+                  <span className="w-5 h-5 rounded-md bg-indigo-600 text-white flex items-center justify-center text-[10px] font-bold">
+                    {firstName.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span>{firstName}</span>
+                </NavLink>
+
+                <Button
+                  variant="subtle"
+                  size="sm"
+                  onClick={handleLogout}
+                  aria-label="Sign Out"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Sign Out</span>
+                </Button>
+              </>
+            ) : (
+              <>
+                <NavLink
+                  to="/login"
+                  className={({ isActive }) =>
+                    `px-3.5 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                      isActive
+                        ? 'text-indigo-600 bg-indigo-50'
+                        : 'text-slate-700 hover:text-slate-900 hover:bg-slate-100'
+                    }`
+                  }
+                >
+                  Sign In
+                </NavLink>
+
+                <Button to="/register" variant="primary" size="sm">
+                  <span>Register</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </Button>
+              </>
+            )}
           </div>
 
           {/* Mobile Menu Toggle */}
@@ -178,7 +247,7 @@ function Navbar() {
           className="xl:hidden border-t border-slate-200 bg-white px-4 pt-3 pb-6 space-y-4 shadow-lg"
         >
           <nav aria-label="Mobile Navigation" className="flex flex-col space-y-1">
-            {NAV_ITEMS.map((item) => {
+            {[...NAV_ITEMS, ...roleNavItems].map((item) => {
               const Icon = item.icon
               return (
                 <NavLink
@@ -211,31 +280,65 @@ function Navbar() {
               <ShoppingCart className="w-4 h-4" />
               <span>Cart{cartCount > 0 ? ` (${cartCount})` : ''}</span>
             </Button>
-            <Button
-              to="/account"
-              variant="secondary"
-              size="md"
-              onClick={closeMobileMenu}
-            >
-              My Account
-            </Button>
-            <Button
-              to="/login"
-              variant="secondary"
-              size="md"
-              onClick={closeMobileMenu}
-            >
-              Sign In
-            </Button>
-            <Button
-              to="/register"
-              variant="primary"
-              size="md"
-              onClick={closeMobileMenu}
-            >
-              <span>Register</span>
-              <ArrowUpRight className="w-4 h-4" />
-            </Button>
+
+            {isAuthenticated ? (
+              <>
+                <Button
+                  to={dashboard.to}
+                  variant="secondary"
+                  size="md"
+                  onClick={closeMobileMenu}
+                >
+                  <DashboardIcon className="w-4 h-4" />
+                  <span>{dashboard.label}</span>
+                </Button>
+                <Button
+                  to="/profile"
+                  variant="secondary"
+                  size="md"
+                  onClick={closeMobileMenu}
+                >
+                  <UserIcon className="w-4 h-4" />
+                  <span>Profile</span>
+                </Button>
+                <Button
+                  variant="subtle"
+                  size="md"
+                  onClick={handleLogout}
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span>Sign Out</span>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  to="/account"
+                  variant="secondary"
+                  size="md"
+                  onClick={closeMobileMenu}
+                >
+                  My Account
+                </Button>
+                <Button
+                  to="/login"
+                  variant="secondary"
+                  size="md"
+                  onClick={closeMobileMenu}
+                >
+                  Sign In
+                </Button>
+                <Button
+                  to="/register"
+                  variant="primary"
+                  size="md"
+                  onClick={closeMobileMenu}
+                >
+                  <span>Register</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </Button>
+              </>
+            )}
           </div>
         </div>
       )}

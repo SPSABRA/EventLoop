@@ -32,6 +32,7 @@ import {
   saveProfileOverride,
   IDENTITY_CHANGED_EVENT,
 } from '../services/accountService.js'
+import { useAuth } from '../context/useAuth.js'
 import { getOrdersForCustomer, cancelOrder, reorderItems } from '../services/orderService.js'
 import { getRentalRequests } from '../services/rentalService.js'
 import {
@@ -44,9 +45,11 @@ import {
 } from '../utils/orderUtils.js'
 
 function AccountPage() {
+  const { updateProfile } = useAuth()
   const [customer, setCustomer] = useState(() => getCurrentCustomer())
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [profileError, setProfileError] = useState('')
   const [form, setForm] = useState(() => ({
     name: customer?.name || '',
     email: customer?.email || '',
@@ -93,8 +96,23 @@ function AccountPage() {
     return () => window.removeEventListener(IDENTITY_CHANGED_EVENT, handler)
   }, [])
 
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
     if (!form.name.trim()) return
+    setProfileError('')
+    const res = await updateProfile({
+      name: form.name.trim(),
+      email: form.email.trim(),
+      phone: form.phone.trim(),
+      address: {
+        addressLine: form.address.trim(),
+        city: form.city.trim(),
+        district: form.district,
+      },
+    })
+    if (!res.ok) {
+      setProfileError(res.error)
+      return
+    }
     saveProfileOverride('customer', customer.id, {
       name: form.name.trim(),
       email: form.email.trim(),
@@ -250,10 +268,15 @@ function AccountPage() {
                   </span>
                 )}
                 {!editing ? (
-                  <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-                    <Pencil className="w-3.5 h-3.5" />
-                    <span>Edit Profile</span>
-                  </Button>
+                  <>
+                    <Button to="/profile" variant="subtle" size="sm">
+                      <span>Password & Security</span>
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Edit Profile</span>
+                    </Button>
+                  </>
                 ) : (
                   <Button variant="subtle" size="sm" onClick={() => setEditing(false)}>
                     <X className="w-3.5 h-3.5" />
@@ -262,6 +285,12 @@ function AccountPage() {
                 )}
               </div>
             </div>
+
+            {profileError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 font-medium">
+                {profileError}
+              </div>
+            )}
 
             {editing ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

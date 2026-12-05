@@ -1,4 +1,12 @@
-import { BadgeCheck, MapPin, Store, UserCheck, ShieldOff } from 'lucide-react'
+import { useState } from 'react'
+import {
+  AlertTriangle,
+  BadgeCheck,
+  MapPin,
+  ShieldOff,
+  Store,
+  UserCheck,
+} from 'lucide-react'
 import Button from '../ui/Button.jsx'
 import Badge from '../ui/Badge.jsx'
 import StatCard from '../ui/StatCard.jsx'
@@ -10,6 +18,10 @@ import {
   USER_STATUSES,
 } from '../../services/adminService.js'
 import { SUPPLIER_STATUSES } from '../../services/supplierService.js'
+import {
+  updateAdminUserStatus,
+  updateSupplierVerificationStatus,
+} from '../../services/authService.js'
 import { formatDisplayDate } from '../../utils/orderUtils.js'
 
 /**
@@ -17,6 +29,9 @@ import { formatDisplayDate } from '../../utils/orderUtils.js'
  * account suspension controls for the administrator dashboard.
  */
 function AdminSuppliersPanel({ onChange }) {
+  const [actionError, setActionError] = useState('')
+  const [busyId, setBusyId] = useState('')
+
   // Read-through on every render (cheap localStorage lookup, always fresh
   // after admin actions re-render the parent via its refresh tick).
   const suppliers = getSupplierRecords()
@@ -27,6 +42,38 @@ function AdminSuppliersPanel({ onChange }) {
   const verified = suppliers.filter(
     (s) => s.verification === SUPPLIER_STATUSES.VERIFIED
   )
+
+  const handleVerify = async (supplier) => {
+    setActionError('')
+    setBusyId(supplier.id)
+    const res = await updateSupplierVerificationStatus(
+      supplier.id,
+      SUPPLIER_STATUSES.VERIFIED
+    )
+    setBusyId('')
+    if (!res.ok) {
+      setActionError(res.error)
+      return
+    }
+    setSupplierVerification(supplier.id, SUPPLIER_STATUSES.VERIFIED)
+    onChange?.()
+  }
+
+  const handleToggleAccountStatus = async (supplier, nextStatus) => {
+    setActionError('')
+    setBusyId(supplier.id)
+    const res = await updateAdminUserStatus(
+      supplier.userId || supplier.id,
+      nextStatus
+    )
+    setBusyId('')
+    if (!res.ok) {
+      setActionError(res.error)
+      return
+    }
+    setUserStatus(supplier.id, nextStatus)
+    onChange?.()
+  }
 
   return (
     <div className="space-y-5">
@@ -56,6 +103,13 @@ function AdminSuppliersPanel({ onChange }) {
           tone="rose"
         />
       </div>
+
+      {actionError && (
+        <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-xs text-rose-900 flex items-center gap-2 font-medium">
+          <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      )}
 
       <div className="space-y-4">
         {suppliers.map((supplier) => (
@@ -116,10 +170,8 @@ function AdminSuppliersPanel({ onChange }) {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => {
-                      setSupplierVerification(supplier.id, SUPPLIER_STATUSES.VERIFIED)
-                      onChange?.()
-                    }}
+                    disabled={busyId === supplier.id}
+                    onClick={() => handleVerify(supplier)}
                   >
                     <BadgeCheck className="w-3.5 h-3.5" />
                     <span>Verify Supplier</span>
@@ -129,10 +181,10 @@ function AdminSuppliersPanel({ onChange }) {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => {
-                      setUserStatus(supplier.id, USER_STATUSES.SUSPENDED)
-                      onChange?.()
-                    }}
+                    disabled={busyId === supplier.id}
+                    onClick={() =>
+                      handleToggleAccountStatus(supplier, USER_STATUSES.SUSPENDED)
+                    }
                   >
                     <ShieldOff className="w-3.5 h-3.5 text-rose-600" />
                     <span>Suspend</span>
@@ -141,10 +193,10 @@ function AdminSuppliersPanel({ onChange }) {
                   <Button
                     variant="primary"
                     size="sm"
-                    onClick={() => {
-                      setUserStatus(supplier.id, USER_STATUSES.ACTIVE)
-                      onChange?.()
-                    }}
+                    disabled={busyId === supplier.id}
+                    onClick={() =>
+                      handleToggleAccountStatus(supplier, USER_STATUSES.ACTIVE)
+                    }
                   >
                     <UserCheck className="w-3.5 h-3.5" />
                     <span>Re-activate</span>

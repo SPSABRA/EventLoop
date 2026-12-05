@@ -69,6 +69,7 @@ export function getUsers() {
 
   const suppliers = getSupplierProfiles().map((s) => ({
     id: s.id,
+    userId: s.userId || s.id,
     name: s.name,
     email: s.email,
     phone: s.phone,
@@ -143,5 +144,12 @@ export function resetAdminOverrides() {
     window.localStorage.removeItem(USER_STATUS_KEY)
     window.localStorage.removeItem(SUPPLIER_STATUS_KEY)
   }
+  return { ok: true }
+}
+
+/** Syncs user and supplier status maps from live backend responses (M09). */
+export function syncAdminStatusMaps({ userStatuses = {}, supplierStatuses = {} } = {}) {
+  writeMap(USER_STATUS_KEY, userStatuses)
+  writeMap(SUPPLIER_STATUS_KEY, supplierStatuses)
   return { ok: true }
 }

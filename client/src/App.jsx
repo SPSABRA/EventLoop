@@ -13,6 +13,11 @@ import AccountPage from './pages/AccountPage.jsx'
 import OrdersPage from './pages/OrdersPage.jsx'
 import SupplierDashboardPage from './pages/SupplierDashboardPage.jsx'
 import AdminDashboardPage from './pages/AdminDashboardPage.jsx'
+import LoginPage from './pages/LoginPage.jsx'
+import RegisterPage from './pages/RegisterPage.jsx'
+import ProfilePage from './pages/ProfilePage.jsx'
+import ProtectedRoute from './components/auth/ProtectedRoute.jsx'
+import { USER_ROLES } from './services/authService.js'
 
 function App() {
   return (
@@ -47,26 +52,59 @@ function App() {
           path="/order-confirmation"
           element={<OrderConfirmationPage />}
         />
-        <Route path="/account" element={<AccountPage />} />
-        <Route path="/orders" element={<OrdersPage />} />
+        <Route
+          path="/account"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.CUSTOMER]}>
+              <AccountPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.CUSTOMER]}>
+              <OrdersPage />
+            </ProtectedRoute>
+          }
+        />
 
         {/* Module 3: Supplier Management Portal (dashboard) */}
         <Route
           path="/suppliers"
-          element={<SupplierDashboardPage />}
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.SUPPLIER]}>
+              <SupplierDashboardPage />
+            </ProtectedRoute>
+          }
         />
 
         {/* Module 3: Administrator Dashboard */}
-        <Route path="/admin" element={<AdminDashboardPage />} />
-
-        {/* Module 4: Authentication & Account Onboarding */}
         <Route
-          path="/login"
-          element={<PlannedRoutePage routeKey="login" />}
+          path="/admin"
+          element={
+            <ProtectedRoute allowedRoles={[USER_ROLES.ADMIN]}>
+              <AdminDashboardPage />
+            </ProtectedRoute>
+          }
         />
+
+        {/* Module 4 (M09 — Authentication & User Management) */}
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
         <Route
-          path="/register"
-          element={<PlannedRoutePage routeKey="register" />}
+          path="/profile"
+          element={
+            <ProtectedRoute
+              allowedRoles={[
+                USER_ROLES.CUSTOMER,
+                USER_ROLES.SUPPLIER,
+                USER_ROLES.ADMIN,
+              ]}
+            >
+              <ProfilePage />
+            </ProtectedRoute>
+          }
         />
 
         {/* Router Fallback (404 Not Found) */}

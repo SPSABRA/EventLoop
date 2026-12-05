@@ -34,6 +34,7 @@ import {
   saveProfileOverride,
   IDENTITY_CHANGED_EVENT,
 } from '../services/accountService.js'
+import { useAuth } from '../context/useAuth.js'
 import {
   getInventoryForSupplier,
 } from '../services/supplierService.js'
@@ -67,6 +68,7 @@ const TABS = [
 ]
 
 function SupplierDashboardPage() {
+  const { updateProfile } = useAuth()
   const [supplier, setSupplier] = useState(() => getCurrentSupplier())
   const [activeTab, setActiveTab] = useState('overview')
   const [, setRefreshTick] = useState(0)
@@ -74,6 +76,7 @@ function SupplierDashboardPage() {
   // Profile editing
   const [editing, setEditing] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [profileError, setProfileError] = useState('')
   const [profileForm, setProfileForm] = useState(() => ({
     ownerName: supplier?.ownerName || '',
     email: supplier?.email || '',
@@ -188,7 +191,18 @@ function SupplierDashboardPage() {
     .sort((a, b) => a.stock - b.stock)
     .slice(0, 4)
 
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
+    setProfileError('')
+    const res = await updateProfile({
+      name: profileForm.ownerName.trim(),
+      businessEmail: profileForm.email.trim(),
+      phone: profileForm.phone.trim(),
+      description: profileForm.description.trim(),
+    })
+    if (!res.ok) {
+      setProfileError(res.error)
+      return
+    }
     saveProfileOverride('supplier', supplier.id, {
       ownerName: profileForm.ownerName.trim(),
       email: profileForm.email.trim(),
@@ -248,6 +262,22 @@ function SupplierDashboardPage() {
             </p>
           </div>
         </div>
+
+        {supplier.status === 'Pending Review' && (
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200/90 flex items-start gap-3 text-xs text-amber-950 leading-relaxed">
+            <Clock className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold text-amber-900">
+                Account Verification Pending Review
+              </p>
+              <p className="mt-0.5">
+                Your supplier registration has been submitted and is awaiting
+                administrator approval. You can review and update your business
+                profile now; marketplace publishing activates once verified.
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Tabs */}
         <div
@@ -555,10 +585,15 @@ function SupplierDashboardPage() {
                   </span>
                 )}
                 {!editing ? (
-                  <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
-                    <Pencil className="w-3.5 h-3.5" />
-                    <span>Edit Details</span>
-                  </Button>
+                  <>
+                    <Button to="/profile" variant="subtle" size="sm">
+                      <span>Password & Security</span>
+                    </Button>
+                    <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>Edit Details</span>
+                    </Button>
+                  </>
                 ) : (
                   <Button variant="subtle" size="sm" onClick={() => setEditing(false)}>
                     <X className="w-3.5 h-3.5" />
@@ -567,6 +602,12 @@ function SupplierDashboardPage() {
                 )}
               </div>
             </div>
+
+            {profileError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 font-medium">
+                {profileError}
+              </div>
+            )}
 
             {editing ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
