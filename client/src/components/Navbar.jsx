@@ -51,10 +51,10 @@ function getDashboardLink(role) {
 }
 
 const desktopNavLinkClass = ({ isActive }) =>
-  `px-2 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+  `px-3 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
     isActive
-      ? 'text-indigo-600 bg-indigo-50/90 font-semibold'
-      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70'
+      ? 'bg-white text-indigo-700 shadow-xs'
+      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60'
   }`
 
 function Navbar() {
@@ -95,7 +95,7 @@ function Navbar() {
             onClick={closeMobileMenu}
             className="flex items-center gap-2.5 group focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 rounded-lg"
           >
-            <div className="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-xs group-hover:bg-indigo-700 transition-colors">
+            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm group-hover:shadow-md transition-all">
               <Package className="w-5 h-5" />
             </div>
             <div className="flex flex-col">
@@ -111,7 +111,7 @@ function Navbar() {
           {/* Desktop Navigation */}
           <nav
             aria-label="Primary Navigation"
-            className="hidden xl:flex items-center gap-0.5"
+            className="hidden xl:flex items-center gap-0.5 bg-slate-100/80 p-1 rounded-2xl border border-slate-200/60"
           >
             {NAV_ITEMS.map((item) => (
               <NavLink

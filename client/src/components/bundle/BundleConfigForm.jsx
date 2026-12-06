@@ -35,25 +35,28 @@ function BundleConfigForm({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
           <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
-            Define Event Requirements
+            Tell Us About Your Event
           </h2>
           <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-            Configure your event type, guest attendance, and total budget in LKR.
+            Complete Steps 1–3 below to get a tailored equipment package and budget breakdown.
           </p>
         </div>
 
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-semibold border border-indigo-100">
           <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-          <span>Rule-Based Generator</span>
+          <span>Rule-Based Package Builder</span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
         {/* 1. Event Type Selector */}
-        <div className="space-y-1.5">
+        <div className="rounded-2xl bg-slate-50/80 border border-slate-200/80 p-4 space-y-2">
+          <span className="inline-block px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider">
+            Step 1
+          </span>
           <Select
             id="bundle-event-type"
-            label="1. Event Type"
+            label="Select Event Type"
             value={criteria.eventType}
             onChange={(e) => onChange('eventType', e.target.value)}
             error={errors.eventType}
@@ -73,10 +76,13 @@ function BundleConfigForm({
         </div>
 
         {/* 2. Guest Count Input */}
-        <div className="space-y-2">
+        <div className="rounded-2xl bg-slate-50/80 border border-slate-200/80 p-4 space-y-2">
+          <span className="inline-block px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider">
+            Step 2
+          </span>
           <Input
             id="bundle-guest-count"
-            label="2. Expected Guest Count"
+            label="Number of Guests"
             type="number"
             min="10"
             max="2000"
@@ -109,10 +115,13 @@ function BundleConfigForm({
         </div>
 
         {/* 3. Budget Input (in LKR) */}
-        <div className="space-y-2">
+        <div className="rounded-2xl bg-slate-50/80 border border-slate-200/80 p-4 space-y-2">
+          <span className="inline-block px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-bold uppercase tracking-wider">
+            Step 3
+          </span>
           <Input
             id="bundle-budget"
-            label="3. Available Budget (LKR)"
+            label="Your Budget (LKR)"
             type="number"
             min="10000"
             max="10000000"
@@ -157,8 +166,8 @@ function BundleConfigForm({
       {/* Form Controls */}
       <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100">
         <div className="flex items-center gap-2 text-xs text-slate-500">
-          <Users className="w-4 h-4 text-slate-400" />
-          <span>Rule-based deterministic calculation • LKR currency</span>
+          <Users className="w-4 h-4 text-indigo-500" />
+          <span>Quantities scale automatically to match your guest count</span>
         </div>
 
         <div className="flex items-center gap-2.5">
@@ -176,10 +185,10 @@ function BundleConfigForm({
           <Button
             type="submit"
             variant="primary"
-            size="md"
+            size="lg"
             disabled={isGenerating}
           >
-            <span>{isGenerating ? 'Generating...' : 'Generate Bundle'}</span>
+            <span>{isGenerating ? 'Building Package...' : 'Show Recommended Essentials'}</span>
             <ArrowRight className="w-4 h-4" />
           </Button>
         </div>

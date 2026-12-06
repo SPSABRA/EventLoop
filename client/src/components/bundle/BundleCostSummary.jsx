@@ -31,58 +31,54 @@ function BundleCostSummary({
   return (
     <aside className="space-y-5">
       {/* Primary Financial Summary Card */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-xs space-y-5">
-        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-4">
-          <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-              <Wallet className="w-4 h-4" />
+      <div className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-sm">
+        <div className="bg-gradient-to-br from-indigo-950 via-indigo-900 to-violet-800 text-white p-6 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-indigo-300" />
+              <h3 className="text-sm font-bold uppercase tracking-wider text-indigo-100">
+                Estimated Total Cost
+              </h3>
             </div>
-            <h3 className="text-base font-bold text-slate-900">
-              Package Cost Summary
-            </h3>
+
+            <Badge variant={budgetStatus.config?.variant || 'slate'} size="sm">
+              {isOverBudget ? (
+                <AlertTriangle className="w-3.5 h-3.5" />
+              ) : (
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              )}
+              <span>{budgetStatus.config?.label || 'Cost Overview'}</span>
+            </Badge>
           </div>
 
-          <Badge variant={budgetStatus.config?.variant || 'slate'} size="md">
-            {isOverBudget ? (
-              <AlertTriangle className="w-3.5 h-3.5" />
-            ) : (
-              <CheckCircle2 className="w-3.5 h-3.5" />
-            )}
-            <span>{budgetStatus.config?.label || 'Cost Overview'}</span>
-          </Badge>
+          <p className="text-3xl font-extrabold tracking-tight text-white">
+            LKR {totals.totalPackageCost.toLocaleString()}
+          </p>
         </div>
 
-        {/* Cost Breakdown Rows */}
-        <div className="space-y-3 text-sm">
-          <div className="flex items-center justify-between text-slate-600">
-            <span className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-violet-500" />
-              <span>Rental Items Subtotal</span>
-            </span>
-            <span className="font-semibold text-slate-800">
-              LKR {totals.rentalSubtotal.toLocaleString()}
-            </span>
-          </div>
+        <div className="p-6 sm:p-7 space-y-5">
+          {/* Cost Breakdown Rows */}
+          <div className="space-y-3 text-sm">
+            <div className="flex items-center justify-between text-slate-600">
+              <span className="flex items-center gap-2">
+                <Clock className="w-4 h-4 text-violet-500" />
+                <span>Rental Items Subtotal</span>
+              </span>
+              <span className="font-semibold text-slate-800">
+                LKR {totals.rentalSubtotal.toLocaleString()}
+              </span>
+            </div>
 
-          <div className="flex items-center justify-between text-slate-600">
-            <span className="flex items-center gap-2">
-              <ShoppingBag className="w-4 h-4 text-indigo-500" />
-              <span>Purchase Items Subtotal</span>
-            </span>
-            <span className="font-semibold text-slate-800">
-              LKR {totals.purchaseSubtotal.toLocaleString()}
-            </span>
+            <div className="flex items-center justify-between text-slate-600">
+              <span className="flex items-center gap-2">
+                <ShoppingBag className="w-4 h-4 text-indigo-500" />
+                <span>Purchase Items Subtotal</span>
+              </span>
+              <span className="font-semibold text-slate-800">
+                LKR {totals.purchaseSubtotal.toLocaleString()}
+              </span>
+            </div>
           </div>
-
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
-            <span className="text-base font-bold text-slate-900">
-              Estimated Total Cost
-            </span>
-            <span className="text-xl font-extrabold text-indigo-600">
-              LKR {totals.totalPackageCost.toLocaleString()}
-            </span>
-          </div>
-        </div>
 
         {/* Budget Health & Utilization Bar */}
         <div className="pt-2 space-y-2">
@@ -152,6 +148,7 @@ function BundleCostSummary({
             <RotateCcw className="w-3.5 h-3.5 text-slate-400" />
             <span>Reset All Inputs</span>
           </Button>
+        </div>
         </div>
       </div>
 

@@ -33,7 +33,7 @@ function ProductCard({ product }) {
       : product.condition || 'Pre-owned'
 
   return (
-    <article className="group bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs hover:shadow-md hover:border-indigo-200 transition-all flex flex-col h-full">
+    <article className="group bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-2xs hover:shadow-lg hover:-translate-y-1 hover:border-indigo-200 transition-all duration-300 flex flex-col h-full">
       {/* Image Header */}
       <div className="relative aspect-16/10 w-full bg-slate-100 overflow-hidden">
         {product.image ? (
@@ -49,6 +49,7 @@ function ProductCard({ product }) {
             <span className="text-xs font-medium">No image available</span>
           </div>
         )}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-slate-900/25 to-transparent" />
 
         {/* Transaction Mode & Condition Badges */}
         <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
