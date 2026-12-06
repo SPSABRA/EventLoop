@@ -23,9 +23,10 @@ import {
   checkRentalAvailability,
   formatLKR,
 } from '../../utils/rentalUtils.js'
+import { getRentalProductById } from '../../services/rentalService.js'
 
 function SupplierRentalManager({
-  products,
+  products = [],
   bookings,
   onApprove,
   onReject,
@@ -142,7 +143,9 @@ function SupplierRentalManager({
       {/* Rental Management Cards */}
       <div className="space-y-4">
         {filtered.map((rental) => {
-          const product = products.find((p) => p.id === rental.productId)
+          const product =
+            products.find((p) => p.id === rental.productId) ||
+            getRentalProductById(rental.productId)
           const isPending = rental.requestStatus === REQUEST_STATUS.PENDING
           const isApproved = rental.requestStatus === REQUEST_STATUS.APPROVED
 
@@ -374,7 +377,7 @@ function SupplierRentalManager({
                           runAction(rental.id, () =>
                             onProcessRefund(rental.id, {
                               deductionAmount: Number(deductionValue) || 0,
-                              supplierNote: refundNoteValue,
+                              refundNote: refundNoteValue,
                             })
                           )
                         }
@@ -387,10 +390,22 @@ function SupplierRentalManager({
                 )}
 
               {rental.lifecycleStatus === LIFECYCLE_STATUS.COMPLETED &&
-                rental.supplierNote && (
-                  <p className="pt-2 border-t border-slate-100 text-xs text-emerald-700 font-medium">
-                    {rental.supplierNote}
-                  </p>
+                (rental.supplierNote || rental.refundNote) && (
+                  <div className="pt-2 border-t border-slate-100 space-y-1 text-xs">
+                    {rental.supplierNote && (
+                      <p className="text-slate-600">
+                        <span className="font-semibold text-slate-800">
+                          Supplier note:
+                        </span>{' '}
+                        {rental.supplierNote}
+                      </p>
+                    )}
+                    {rental.refundNote && (
+                      <p className="text-emerald-700 font-medium">
+                        Refund / inspection note: {rental.refundNote}
+                      </p>
+                    )}
+                  </div>
                 )}
             </article>
           )

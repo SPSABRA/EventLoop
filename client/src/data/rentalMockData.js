@@ -79,6 +79,7 @@ export function buildSeedRentalRequests() {
       depositStatus: DEPOSIT_STATUS.HELD,
       notes: 'Requires XLR microphone cables included.',
       supplierNote: 'Confirmed. Ready for pickup from 9:00 AM.',
+      refundNote: '',
       createdAt: addDaysToDateString(today, -2),
     },
     {
@@ -103,6 +104,7 @@ export function buildSeedRentalRequests() {
       depositStatus: DEPOSIT_STATUS.PENDING_HOLD,
       notes: 'Overlaps RNT-2026-101 to demonstrate conflict protection.',
       supplierNote: '',
+      refundNote: '',
       createdAt: addDaysToDateString(today, -1),
     },
     {
@@ -127,6 +129,7 @@ export function buildSeedRentalRequests() {
       depositStatus: DEPOSIT_STATUS.PENDING_HOLD,
       notes: 'Will collect with a van from Colombo 07 studio.',
       supplierNote: '',
+      refundNote: '',
       createdAt: today,
     },
     {
@@ -151,6 +154,7 @@ export function buildSeedRentalRequests() {
       depositStatus: DEPOSIT_STATUS.HELD,
       notes: '50 ivory cushions packed separately.',
       supplierNote: 'Dispatched & signed off at Nawala warehouse.',
+      refundNote: '',
       createdAt: addDaysToDateString(today, -3),
     },
     {
@@ -174,7 +178,8 @@ export function buildSeedRentalRequests() {
       lifecycleStatus: LIFECYCLE_STATUS.COMPLETED,
       depositStatus: DEPOSIT_STATUS.REFUNDED,
       notes: 'Returned clean with all stakes and sidewalls.',
-      supplierNote: 'Inspection passed. Full LKR 35,000 deposit refunded.',
+      supplierNote: 'Approved & dispatched from Colombo 10 depot.',
+      refundNote: 'Inspection passed. Full LKR 35,000 deposit refunded.',
       createdAt: addDaysToDateString(today, -10),
     },
   ]

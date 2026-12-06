@@ -7,6 +7,7 @@ import {
   doDateRangesOverlap,
   checkRentalAvailability,
   calculateRentalQuote,
+  canCustomerCancelRental,
 } from './rentalUtils.js'
 
 test('validateRentalDates rejects past dates and reversed ranges', () => {
@@ -171,4 +172,27 @@ test('calculateRentalQuote computes days, subtotal, deposit, and total due', () 
   assert.equal(zeroQty.rentalSubtotal, 0)
   assert.equal(zeroQty.depositTotal, 0)
   assert.equal(zeroQty.totalDue, 0)
+})
+
+test('canCustomerCancelRental restricts cancel action to owning customer on pending rentals', () => {
+  const pendingOwned = {
+    id: 'r1',
+    customerId: 'user-1',
+    requestStatus: REQUEST_STATUS.PENDING,
+  }
+  const approvedOwned = {
+    id: 'r2',
+    customerId: 'user-1',
+    requestStatus: REQUEST_STATUS.APPROVED,
+  }
+  const pendingSeed = {
+    id: 'r3',
+    requestStatus: REQUEST_STATUS.PENDING,
+  }
+
+  assert.equal(canCustomerCancelRental(pendingOwned, { id: 'user-1' }), true)
+  assert.equal(canCustomerCancelRental(pendingOwned, { id: 'user-2' }), false)
+  assert.equal(canCustomerCancelRental(pendingOwned, null), false)
+  assert.equal(canCustomerCancelRental(approvedOwned, { id: 'user-1' }), false)
+  assert.equal(canCustomerCancelRental(pendingSeed, { id: 'user-1' }), false)
 })

@@ -18,8 +18,10 @@ import {
 import {
   REQUEST_STATUS,
   LIFECYCLE_STATUS,
+  canCustomerCancelRental,
   formatLKR,
 } from '../../utils/rentalUtils.js'
+import { useAuth } from '../../context/useAuth.js'
 
 const LIFECYCLE_STEPS = [
   { key: LIFECYCLE_STATUS.AWAITING_COLLECTION, label: 'Ready for Collection' },
@@ -42,6 +44,8 @@ function getStepIndex(lifecycleStatus) {
 }
 
 function RentalStatusTracker({ bookings, onCancelRequest }) {
+  const { user, isAuthenticated } = useAuth()
+  const activeUser = isAuthenticated ? user : null
   const [statusFilter, setStatusFilter] = useState('All')
   const [cancelError, setCancelError] = useState('')
   const [cancellingId, setCancellingId] = useState(null)
@@ -143,7 +147,7 @@ function RentalStatusTracker({ bookings, onCancelRequest }) {
           {filtered.map((rental) => {
             const activeStep = getStepIndex(rental.lifecycleStatus)
             const isApproved = rental.requestStatus === REQUEST_STATUS.APPROVED
-            const isPending = rental.requestStatus === REQUEST_STATUS.PENDING
+            const canCancel = canCustomerCancelRental(rental, activeUser)
 
             return (
               <article
@@ -236,7 +240,17 @@ function RentalStatusTracker({ bookings, onCancelRequest }) {
                     {rental.supplierNote && (
                       <p className="inline-flex items-center gap-1.5 text-slate-700">
                         <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-                        <span>{rental.supplierNote}</span>
+                        <span>
+                          <strong>Supplier note:</strong> {rental.supplierNote}
+                        </span>
+                      </p>
+                    )}
+                    {rental.refundNote && (
+                      <p className="inline-flex items-center gap-1.5 text-emerald-700">
+                        <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>
+                          <strong>Refund note:</strong> {rental.refundNote}
+                        </span>
                       </p>
                     )}
                     {(rental.refundedAmount > 0 || rental.deductionAmount > 0) && (
@@ -248,7 +262,7 @@ function RentalStatusTracker({ bookings, onCancelRequest }) {
                     )}
                   </div>
 
-                  {isPending && (
+                  {canCancel && (
                     <Button
                       variant="secondary"
                       size="sm"

@@ -25,6 +25,7 @@ import {
   formatLKR,
 } from '../../utils/rentalUtils.js'
 import { createIdempotencyKey } from '../../services/rentalService.js'
+import { useAuth } from '../../context/useAuth.js'
 
 function RentalBookingSection({
   products,
@@ -34,14 +35,27 @@ function RentalBookingSection({
   onSubmitRequest,
 }) {
   const today = getTodayDateString()
+  const { user, isAuthenticated } = useAuth()
+  const activeUserId = isAuthenticated ? (user?.id || user?._id || null) : null
+  const [syncedUserId, setSyncedUserId] = useState(activeUserId)
   const activeProduct =
     products.find((p) => p.id === selectedProductId) || products[0]
 
   const [startDate, setStartDate] = useState(addDaysToDateString(today, 1))
   const [endDate, setEndDate] = useState(addDaysToDateString(today, 2))
   const [quantity, setQuantity] = useState(1)
-  const [customerName, setCustomerName] = useState('')
-  const [customerPhone, setCustomerPhone] = useState('')
+  const [customerName, setCustomerName] = useState(() =>
+    isAuthenticated ? user?.name || '' : ''
+  )
+  const [customerPhone, setCustomerPhone] = useState(() =>
+    isAuthenticated ? user?.phone || '' : ''
+  )
+
+  if (activeUserId !== syncedUserId) {
+    setSyncedUserId(activeUserId)
+    setCustomerName(user?.name || '')
+    setCustomerPhone(user?.phone || '')
+  }
   const [eventType, setEventType] = useState('Wedding / Reception')
   const [notes, setNotes] = useState('')
   const [feedback, setFeedback] = useState(null)
@@ -99,6 +113,7 @@ function RentalBookingSection({
         startDate,
         endDate,
         quantity: parsedQuantity,
+        customerId: activeUserId,
         customerName,
         customerPhone,
         eventType,

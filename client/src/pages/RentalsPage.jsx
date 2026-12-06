@@ -18,6 +18,7 @@ import {
   resetDemoRentals,
   subscribeToRentalChanges,
 } from '../services/rentalService.js'
+import { useAuth } from '../context/useAuth.js'
 
 const TABS = [
   { id: 'book', label: 'Book Equipment', icon: CalendarCheck },
@@ -25,6 +26,7 @@ const TABS = [
 ]
 
 function RentalsPage() {
+  const { user, isAuthenticated } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
   const products = getRentalProducts()
 
@@ -56,7 +58,8 @@ function RentalsPage() {
   }
 
   const handleCancelRequest = (requestId) => {
-    const res = cancelRentalRequest(requestId)
+    const actorId = isAuthenticated ? (user?.id || user?._id || '') : ''
+    const res = cancelRentalRequest(requestId, actorId)
     if (res.ok) {
       setBookings(res.requests)
     }
