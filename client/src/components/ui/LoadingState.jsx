@@ -49,3 +49,4 @@ export function ProductGridSkeleton({ count = 6 }) {
 }
 
 export default LoadingState
+

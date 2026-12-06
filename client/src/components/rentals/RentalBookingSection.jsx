@@ -8,11 +8,14 @@ import {
   MapPin,
   Clock,
   PackageCheck,
+  CalendarDays,
+  User,
 } from 'lucide-react'
 import Input from '../ui/Input.jsx'
 import Select from '../ui/Select.jsx'
 import Button from '../ui/Button.jsx'
 import Badge from '../ui/Badge.jsx'
+import Alert from '../ui/Alert.jsx'
 import {
   checkRentalAvailability,
   calculateRentalQuote,
@@ -110,7 +113,7 @@ function RentalBookingSection({
 
       setFeedback({
         type: 'success',
-        message: `Rental request ${result.data.id} submitted! Awaiting supplier approval.`,
+        message: `Rental request ${result.data.id} sent! We'll notify you once the supplier approves.`,
       })
       setNotes('')
       setIdempotencyKey(createIdempotencyKey())
@@ -120,149 +123,44 @@ function RentalBookingSection({
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      {/* Left Column: Product Summary & Confirmed Date Calendar */}
-      <div className="lg:col-span-5 space-y-5">
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
+    <form
+      onSubmit={handleSubmit}
+      className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+    >
+      {/* Left 7 Columns: Step-by-Step Booking Form */}
+      <div className="lg:col-span-7 space-y-6">
+        {/* Step 1: Equipment & Dates */}
+        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-2xs space-y-5">
+          <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
+            <span className="w-8 h-8 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+              1
+            </span>
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                Choose Equipment & Event Dates
+              </h3>
+              <p className="text-xs text-slate-500">
+                Pick the item you want to rent and check availability for your dates.
+              </p>
+            </div>
+          </div>
+
           <Select
             id="rental-product-select"
-            label="Select Rental Equipment"
+            label="Rental Equipment"
             value={activeProduct?.id || ''}
             onChange={handleProductChange}
             options={products.map((p) => ({
               value: p.id,
-              label: `${p.name} (${formatLKR(p.dailyRate)}/day)`,
+              label: `${p.name} — ${formatLKR(p.dailyRate)}/day`,
             }))}
           />
 
-          {activeProduct && (
-            <div className="space-y-4 pt-1">
-              <div className="relative aspect-16/10 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/70">
-                <img
-                  src={activeProduct.image}
-                  alt={activeProduct.name}
-                  className="w-full h-full object-cover object-center"
-                />
-                <div className="absolute top-3 left-3 flex items-center gap-2">
-                  <Badge variant="violetSolid" size="sm" pill={false}>
-                    {activeProduct.transactionType}
-                  </Badge>
-                  <Badge variant="surfaceOverlay" size="sm" pill={false}>
-                    Stock: {activeProduct.totalStock}
-                  </Badge>
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <span className="text-xs font-semibold text-indigo-600">
-                  {activeProduct.category}
-                </span>
-                <h3 className="text-lg font-bold text-slate-900 leading-snug">
-                  {activeProduct.name}
-                </h3>
-                <p className="text-xs text-slate-600 leading-relaxed">
-                  {activeProduct.shortDescription}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
-                <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                  <Store className="w-3.5 h-3.5 text-indigo-600" />
-                  {activeProduct.supplierName}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                  {activeProduct.location}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <div className="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100">
-                  <span className="block text-[11px] font-medium text-indigo-700">
-                    Daily Rental Rate
-                  </span>
-                  <span className="text-base font-bold text-slate-900">
-                    {formatLKR(activeProduct.dailyRate)}
-                  </span>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <span className="block text-[11px] font-medium text-slate-600">
-                    Refundable Deposit
-                  </span>
-                  <span className="text-base font-bold text-slate-900">
-                    {formatLKR(activeProduct.depositPerUnit)}
-                  </span>
-                </div>
-              </div>
-
-              <p className="text-[11px] text-slate-500 flex items-start gap-1.5">
-                <ShieldCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0 mt-0.5" />
-                <span>{activeProduct.depositTerms}</span>
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Confirmed / Reserved Rental Periods */}
-        <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-indigo-600" />
-              <span>Confirmed Rental Periods</span>
-            </h4>
-            <Badge variant="slate" size="sm">
-              {confirmedWindows.length} active
-            </Badge>
-          </div>
-
-          {confirmedWindows.length === 0 ? (
-            <p className="text-xs text-slate-500 py-2">
-              No confirmed bookings yet—all upcoming dates are currently open.
-            </p>
-          ) : (
-            <ul className="space-y-2">
-              {confirmedWindows.map((booking) => (
-                <li
-                  key={booking.id}
-                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs"
-                >
-                  <div className="space-y-0.5">
-                    <span className="font-semibold text-slate-800 block">
-                      {booking.startDate} → {booking.endDate}
-                    </span>
-                    <span className="text-[11px] text-slate-500">
-                      Ref: {booking.id} • {booking.lifecycleStatus}
-                    </span>
-                  </div>
-                  <Badge variant="indigo" size="sm">
-                    {booking.quantity} unit(s) reserved
-                  </Badge>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
-
-      {/* Right Column: Date Availability Check & Request Submission Form */}
-      <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 p-6 sm:p-7 shadow-2xs space-y-6">
-        <div className="space-y-1">
-          <h3 className="text-lg font-bold text-slate-900">
-            Check Availability & Submit Rental Request
-          </h3>
-          <p className="text-xs text-slate-500">
-            Select your rental period to verify live stock availability and
-            calculate deposit requirements.
-          </p>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Date & Quantity Selection */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <Input
               id="rental-start-date"
               type="date"
-              label="Start Date"
+              label="Rental Start Date"
               min={today}
               value={startDate}
               onChange={handleStartDateChange}
@@ -271,7 +169,7 @@ function RentalBookingSection({
             <Input
               id="rental-end-date"
               type="date"
-              label="Return Date"
+              label="Rental End Date"
               min={startDate || today}
               value={endDate}
               onChange={(e) => {
@@ -299,32 +197,49 @@ function RentalBookingSection({
 
           {/* Live Availability Status Banner */}
           <div
-            className={`p-4 rounded-xl border flex items-start gap-3 text-xs ${
+            className={`p-4 rounded-2xl border flex items-start gap-3 text-xs ${
               availability.available
-                ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
                 : 'bg-rose-50/80 border-rose-200 text-rose-900'
             }`}
           >
             {availability.available ? (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
             ) : (
-              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
             )}
-            <div className="space-y-1">
-              <p className="font-semibold">
+            <div className="space-y-0.5">
+              <p className="font-bold text-sm">
                 {availability.available
-                  ? `Available (${availability.remainingStock} of ${availability.totalStock} unit(s) free)`
-                  : 'Date Conflict / Unavailable'}
+                  ? `Available (${availability.remainingStock} of ${availability.totalStock} unit(s) ready)`
+                  : 'Dates Unavailable'}
               </p>
-              <p className="opacity-90">{availability.reason}</p>
+              <p className="opacity-90 leading-relaxed">{availability.reason}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Step 2: Customer & Event Details */}
+        <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-7 shadow-2xs space-y-5">
+          <div className="flex items-center gap-3 pb-4 border-b border-slate-100">
+            <span className="w-8 h-8 rounded-xl bg-violet-600 text-white text-xs font-bold flex items-center justify-center shrink-0">
+              2
+            </span>
+            <div>
+              <h3 className="text-base sm:text-lg font-bold text-slate-900 flex items-center gap-2">
+                <User className="w-4 h-4 text-violet-600" />
+                <span>Your Contact & Event Details</span>
+              </h3>
+              <p className="text-xs text-slate-500">
+                So the supplier can confirm pickup timing and setup details.
+              </p>
             </div>
           </div>
 
-          {/* Customer & Event Info */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <Input
               id="customer-name"
-              label="Your Full Name"
+              label="Full Name"
               placeholder="e.g., F. Nazmi"
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
@@ -332,7 +247,7 @@ function RentalBookingSection({
             />
             <Input
               id="customer-phone"
-              label="Contact Phone"
+              label="Phone Number"
               placeholder="e.g., +94 77 123 4567"
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
@@ -356,73 +271,176 @@ function RentalBookingSection({
             />
             <Input
               id="rental-notes"
-              label="Collection / Setup Notes (Optional)"
-              placeholder="Pickup time, cable/setup requests..."
+              label="Pickup or Setup Notes (Optional)"
+              placeholder="e.g., Need extra extension cables"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
           </div>
 
-          {/* Rental Quote & Deposit Summary */}
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between text-slate-600">
+          {feedback && (
+            <Alert variant={feedback.type === 'success' ? 'success' : 'error'}>
+              {feedback.message}
+            </Alert>
+          )}
+        </div>
+      </div>
+
+      {/* Right 5 Columns: Equipment Preview + Sticky Booking Summary */}
+      <div className="lg:col-span-5 space-y-5 lg:sticky lg:top-24">
+        {/* Equipment Preview Card */}
+        {activeProduct && (
+          <div className="bg-white rounded-3xl border border-slate-200/90 overflow-hidden shadow-2xs">
+            <div className="relative aspect-16/9 bg-slate-100">
+              <img
+                src={activeProduct.image}
+                alt={activeProduct.name}
+                className="w-full h-full object-cover object-center"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-900/60 via-transparent to-transparent" />
+              <div className="absolute top-3 left-3 flex items-center gap-2">
+                <Badge variant="violetSolid" size="sm" pill={false}>
+                  {activeProduct.transactionType}
+                </Badge>
+                <Badge variant="surfaceOverlay" size="sm" pill={false}>
+                  {activeProduct.totalStock} in stock
+                </Badge>
+              </div>
+              <div className="absolute bottom-3 left-4 right-4 text-white">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-200">
+                  {activeProduct.category}
+                </span>
+                <h3 className="text-base sm:text-lg font-bold leading-snug line-clamp-1">
+                  {activeProduct.name}
+                </h3>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                {activeProduct.shortDescription}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 pt-2 border-t border-slate-100">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                  <Store className="w-3.5 h-3.5 text-indigo-600" />
+                  {activeProduct.supplierName}
+                </span>
+                <span className="inline-flex items-center gap-1 text-slate-500">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400" />
+                  {activeProduct.location}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Booking Summary Card */}
+        <div className="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-950 text-white p-6 shadow-md space-y-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <CalendarDays className="w-5 h-5 text-indigo-300" />
+              <h4 className="text-base font-bold">Booking Summary</h4>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-semibold text-indigo-100">
+              {quote.days} {quote.days === 1 ? 'day' : 'days'}
+            </span>
+          </div>
+
+          <div className="space-y-3 text-xs text-indigo-100/90 border-t border-white/10 pt-4">
+            <div className="flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-indigo-600" />
-                Rental Fee ({quote.days} day(s) × {quote.quantity} unit(s) @{' '}
-                {formatLKR(quote.dailyRate)})
+                <Clock className="w-3.5 h-3.5 text-indigo-300" />
+                Rental ({quote.days}d × {quote.quantity} unit × {formatLKR(quote.dailyRate)})
               </span>
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-white">
                 {formatLKR(quote.rentalSubtotal)}
               </span>
             </div>
-            <div className="flex items-center justify-between text-slate-600">
+            <div className="flex items-center justify-between gap-2">
               <span>Refundable Security Deposit</span>
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-white">
                 {formatLKR(quote.depositTotal)}
               </span>
             </div>
-            <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-sm font-bold text-slate-900">
-              <span>Estimated Total on Approval</span>
-              <span className="text-indigo-600">
-                {formatLKR(quote.totalDue)}
-              </span>
-            </div>
           </div>
 
-          {feedback && (
-            <div
-              className={`p-3.5 rounded-xl text-xs font-medium border ${
-                feedback.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-rose-50 border-rose-200 text-rose-800'
-              }`}
-            >
-              {feedback.message}
-            </div>
+          <div className="pt-3 border-t border-white/15 flex items-baseline justify-between">
+            <span className="text-xs font-medium text-indigo-200">
+              Estimated Total
+            </span>
+            <span className="text-2xl font-extrabold text-white">
+              {formatLKR(quote.totalDue)}
+            </span>
+          </div>
+
+          {activeProduct?.depositTerms && (
+            <p className="text-[11px] text-indigo-200/80 flex items-start gap-1.5 leading-relaxed">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+              <span>{activeProduct.depositTerms}</span>
+            </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <span className="text-[11px] text-slate-500">
-              Booking is only locked after supplier approval.
-            </span>
-            <Button
-              type="submit"
-              variant="primary"
-              size="lg"
-              disabled={!availability.available || isSubmitting}
-              className={
-                !availability.available || isSubmitting
-                  ? 'opacity-50 cursor-not-allowed'
-                  : ''
-              }
-            >
-              <PackageCheck className="w-4 h-4" />
-              <span>{isSubmitting ? 'Submitting...' : 'Submit Rental Request'}</span>
-            </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            disabled={!availability.available || isSubmitting}
+            className={`w-full bg-indigo-500 hover:bg-indigo-400 text-white shadow-sm ${
+              !availability.available || isSubmitting
+                ? 'opacity-50 cursor-not-allowed'
+                : ''
+            }`}
+          >
+            <PackageCheck className="w-4 h-4" />
+            <span>{isSubmitting ? 'Sending Request...' : 'Send Rental Request'}</span>
+          </Button>
+          <p className="text-[11px] text-center text-indigo-200/75">
+            Your dates are reserved once the supplier approves your request.
+          </p>
+        </div>
+
+        {/* Confirmed / Reserved Rental Periods */}
+        <div className="bg-white rounded-3xl border border-slate-200/90 p-5 shadow-2xs space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h4 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-indigo-600" />
+              <span>Reserved Dates</span>
+            </h4>
+            <Badge variant="slate" size="sm">
+              {confirmedWindows.length} active
+            </Badge>
           </div>
-        </form>
+
+          {confirmedWindows.length === 0 ? (
+            <p className="text-xs text-slate-500 py-1">
+              No confirmed bookings yet — all upcoming dates are open.
+            </p>
+          ) : (
+            <ul className="space-y-2">
+              {confirmedWindows.map((booking) => (
+                <li
+                  key={booking.id}
+                  className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200/80 text-xs"
+                >
+                  <div className="space-y-0.5">
+                    <span className="font-semibold text-slate-800 block">
+                      {booking.startDate} → {booking.endDate}
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      {booking.id} • {booking.lifecycleStatus}
+                    </span>
+                  </div>
+                  <Badge variant="indigo" size="sm">
+                    {booking.quantity} unit(s)
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
-    </div>
+    </form>
   )
 }
 
